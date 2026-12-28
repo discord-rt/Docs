@@ -1,0 +1,98 @@
+---
+title: Hosting
+description: A bot is one program for x86-64 Linux. This page starts it again after a crash, and stops it cleanly.
+---
+
+The program needs the token, a way out to the internet, and the system's list of trusted roots. On Debian and Ubuntu, that list is the package `ca-certificates`.
+
+## How a bot ends
+
+| What happened | Exit status | Does a restart help? |
+|---|---|---|
+| `Client::run` returned an error, as with a wrong token or a missing intent | What your `main` returns, 1 in the examples | No. Somebody has to fix it |
+| A panic, or no more memory | 132 for a panic, 137 if the system killed it | Yes |
+| The bot was stopped | 0 with `client.stops_on_signals()`, or after `stopper.stop()`. Otherwise 143 | It isn't wanted |
+
+A lost connection isn't in the table, since the library connects again by itself.
+
+<Callout kind="warning">**Don't restart without a pause or a limit.** Discord allows a bot 1000 logins a day, and resets its token if it goes over that. Both setups below keep far away from it.</Callout>
+
+## Run it
+
+<Tabs>
+<Tab title="systemd">
+
+This suits a server of your own. Put the program in `/usr/local/bin/my-bot`, and the token in `/etc/my-bot.env`, which only root may read:
+
+```sh
+sudo install -m 600 /dev/null /etc/my-bot.env
+sudo nano /etc/my-bot.env     # DISCORD_TOKEN=...
+```
+
+Then write the service:
+
+```ini title="/etc/systemd/system/my-bot.service"
+[Unit]
+Description=My Discord bot
+Wants=network-online.target
+After=network-online.target
+# After 5 crashes in 10 minutes, it stays off.
+StartLimitIntervalSec=600
+StartLimitBurst=5
+
+[Service]
+ExecStart=/usr/local/bin/my-bot
+EnvironmentFile=/etc/my-bot.env
+# Only after a crash. An error that the bot reports itself comes again anyway.
+Restart=on-abnormal
+RestartSec=10
+
+DynamicUser=yes
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+# A picture of the memory after a crash would have the token in it.
+LimitCORE=0
+
+[Install]
+WantedBy=multi-user.target
+```
+
+Start it, now and at each boot:
+
+```sh
+sudo systemctl daemon-reload
+sudo systemctl enable --now my-bot
+journalctl -u my-bot -f       # what it writes
+```
+
+</Tab>
+<Tab title="Docker">
+
+```dockerfile title="Dockerfile"
+FROM debian:trixie-slim
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates && rm -rf /var/lib/apt/lists/*
+COPY my-bot /usr/local/bin/my-bot
+USER nobody
+CMD ["my-bot"]
+```
+
+```sh
+docker build --platform linux/amd64 -t my-bot .
+docker run --detach --name my-bot --platform linux/amd64 \
+  --init --restart on-failure:10 --ulimit core=0 --env-file my-bot.env my-bot
+docker logs --follow my-bot
+```
+
+- **`--init` is needed.** Without it, `docker stop` only reaches a bot with `client.stops_on_signals()`. Docker kills any other after a while.
+- **`on-failure:10`** allows 10 restarts in all, however long the bot ran between them. After the tenth, look at the logs, and `docker start my-bot` begins again.
+- **`my-bot.env`** has the line `DISCORD_TOKEN=...`. Keep it out of Git and out of the image. Anyone who may use Docker on that machine can read it.
+
+</Tab>
+</Tabs>
+
+## What gets lost
+
+- **While the bot is off**, events are lost. Commands show an error to those who use them.
+- **After a restart**, the cache is empty until Discord has sent each server. Keep what matters in a file or a database.
+- **When a signal stops it**, the bot ends at once, in the middle of what its handlers do. With [`Client::stops_on_signals`](/docs/running#log-and-a-clean-stop) they finish first. Docker waits 10 seconds for that before it kills the bot, and `docker stop --time 60` gives it longer.

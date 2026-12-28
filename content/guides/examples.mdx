@@ -1,0 +1,182 @@
+---
+title: Example bots
+description: Three bots to read, run and take apart. Each shows a bit more of the library than the one before.
+---
+
+All three are in the library's repository. They share one token, in `examples/bot/.env`, so only one can run at a time.
+
+## Ping
+
+The smallest bot. It answers `!ping`, and says in the terminal when it is online.
+
+```rattle title="examples/ping/src/main.rt"
+//! The smallest bot: it answers "!ping".
+
+#![targets("x86_64-linux")]
+
+use discord_rt::{Client, Error, Event, NewMessage, Token, intents};
+
+fn run() -> Result<(), Error> {
+    let wanted = intents::GUILD_MESSAGES | intents::DIRECT_MESSAGES | intents::MESSAGE_CONTENT;
+    Client::new(Token::from_env()?, wanted).run(|context, event| match event {
+        Event::Ready(me) => println!("Online as {}.", me.username),
+        Event::Message(message) if message.content.as_str() == "!ping" && !message.is_from_bot() => {
+            if let Err(error) = context.rest.reply(message, &NewMessage::text("Pong!")) {
+                eprintln!("{error}");
+            }
+        }
+        _ => {}
+    })
+}
+
+fn main() -> u8 {
+    match run() {
+        Ok(()) => 0,
+        Err(error) => {
+            eprintln!("{error}");
+            1
+        }
+    }
+}
+```
+
+```sh
+examples/run.sh ping
+```
+
+## Moderator
+
+A whole bot with [the framework](/docs/framework): `/timeout`, `/free` and `/kick`, with permissions, a cooldown, and reasons for the audit log. It also shows deleted messages from [the cache](/docs/cache).
+
+It needs `GUILD_ID` in `.env` too, and replaces the bot's commands in that server with its own.
+
+```rattle title="examples/moderator/src/main.rt"
+//! A bot for moderators, with `/timeout`, `/free` and `/kick`. The terminal shows deleted messages.
+//!
+//! The framework checks everything before a command runs: Discord only shows the commands to moderators, but a server
+//! can change that.
+
+#![targets("x86_64-linux")]
+
+use discord_rt::permissions::{KICK_MEMBERS, MODERATE_MEMBERS};
+use discord_rt::types::UpdateMember;
+use discord_rt::{
+    Action, Call, Client, Command, CommandOption, Context, Cooldown, Error, Event, Framework, OptionKind, Rest, Token,
+    Value, intents, time_after,
+};
+use std::time::Duration;
+
+fn framework(guild_id: u64) -> Framework {
+    let who = || CommandOption::new(OptionKind::User, "member", "Who").required();
+    let why = || CommandOption::new(OptionKind::Text, "reason", "Why. The audit log shows it").length(1, 200);
+    let minutes = CommandOption::new(OptionKind::Integer, "minutes", "For how long").required().between(1, 40320);
+
+    let quiet = Command::slash("timeout", "Stops a member from writing and talking for a while");
+    let quiet = Action::new(quiet.option(who()).option(minutes).option(why()), timeout);
+    let free = Action::new(Command::slash("free", "Ends a timeout").option(who()), free);
+    let kick = Action::new(Command::slash("kick", "Removes a member, who can join again").option(who()).option(why()), kick);
+    Framework::new()
+        .in_guild(guild_id)
+        .help("What moderators can do")
+        .add(quiet.needs(MODERATE_MEMBERS).bot_needs(MODERATE_MEMBERS))
+        .add(free.needs(MODERATE_MEMBERS).bot_needs(MODERATE_MEMBERS))
+        // A moderator whose account was stolen can't empty the server.
+        .add(kick.needs(KICK_MEMBERS).bot_needs(KICK_MEMBERS).cooldown(Cooldown::user(Duration::from_secs(60)).uses(5)))
+}
+
+/// The member that a command is about, if the moderator is above them.
+fn target(call: &Call) -> Result<u64, Error> {
+    let user_id: u64 = call.get("member")?;
+    // Discord checks that the bot's role is high enough, but knows nothing of who asked the bot.
+    match call.context.cache.is_above(call.guild_id()?, call.interaction.user.id, user_id) {
+        Some(true) => Ok(user_id),
+        Some(false) => Err(Error::Say("Your highest role isn't above theirs.".to_string())),
+        None => Err(Error::Say("I don't know them, or not yet. Try again in a moment.".to_string())),
+    }
+}
+
+/// Calls to Discord that show in the audit log who asked for them, and why.
+fn because(call: &Call) -> Result<Rest, Error> {
+    let reason: Option<String> = call.get("reason")?;
+    let user = &call.interaction.user;
+    let reason = reason.as_deref().unwrap_or("No reason given");
+    Ok(call.rest().because(format!("{} ({}): {reason}", user.username, user.id).as_str()))
+}
+
+fn timeout(call: &Call) -> Result<(), Error> {
+    call.later(true)?;
+    let (user_id, minutes) = (target(call)?, call.get::<u64>("minutes")?.clamp(1, 40320));
+    let until = time_after(Duration::from_secs(minutes * 60));
+    let settings = UpdateMember::new().communication_disabled_until(until.as_str());
+    because(call)?.update_member(call.guild_id()?, user_id, &settings)?;
+    call.say(format!("<@{user_id}> is quiet for {minutes} minutes.").as_str())
+}
+
+fn free(call: &Call) -> Result<(), Error> {
+    call.later(true)?;
+    let user_id = target(call)?;
+    let settings = UpdateMember::new().set("communication_disabled_until", Value::Null);
+    because(call)?.update_member(call.guild_id()?, user_id, &settings)?;
+    call.say(format!("<@{user_id}> may write again.").as_str())
+}
+
+fn kick(call: &Call) -> Result<(), Error> {
+    call.later(true)?;
+    let user_id = target(call)?;
+    because(call)?.kick(call.guild_id()?, user_id)?;
+    call.say(format!("<@{user_id}> was kicked.").as_str())
+}
+
+/// Everything that isn't a command.
+fn watch(context: &Context, guild_id: u64, event: &Event) -> Result<(), Error> {
+    match event {
+        Event::Guild(guild) if guild.id == guild_id => {
+            // Comparing roles needs the members in the cache.
+            context.load_members(guild_id)?;
+            println!("Ready in {}.", guild.name);
+        }
+        Event::MessageDeleted { id, guild_id: Some(place), .. } if *place == guild_id => {
+            if let Some(message) = context.cache.message(*id) {
+                let name = message.author.as_ref().map(|it| it.username.clone()).unwrap_or("somebody".to_string());
+                println!("Deleted, by {name}: {:?}", message.content);
+            }
+        }
+        _ => {}
+    }
+    Ok(())
+}
+
+fn run() -> Result<(), Error> {
+    let guild_id = match std::env::var("GUILD_ID") {
+        Ok(text) => text.trim().parse::<u64>().ok(),
+        Err(_) => None,
+    };
+    let guild_id = guild_id.ok_or(Error::Invalid("GUILD_ID has to be the id of your server"))?;
+    let wanted = intents::GUILDS | intents::GUILD_MEMBERS | intents::GUILD_MESSAGES | intents::MESSAGE_CONTENT;
+    let framework = framework(guild_id);
+    Client::new(Token::from_env()?, wanted).cached_messages(1000).run(move |context, event| {
+        if framework.handle(context, event) {
+            return;
+        }
+        if let Err(error) = watch(context, guild_id, event) {
+            eprintln!("{error}");
+        }
+    })
+}
+
+fn main() -> u8 {
+    match run() {
+        Ok(()) => 0,
+        Err(error) => {
+            eprintln!("{error}");
+            1
+        }
+    }
+}
+```
+
+## The test bot
+
+`examples/bot` uses every part of the library once, and tests it on the real Discord. `/testall` runs the five large tests one after the other, and writes a report. [Its own page](https://github.com/discord-rt/discord.rt/blob/{{TAG}}/examples/bot/README.md) lists the commands.
+
+<Callout kind="warning">Use a new bot and a new server for this one, not ones that people use. Some of its commands kick, ban and delete.</Callout>

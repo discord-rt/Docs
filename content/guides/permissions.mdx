@@ -1,0 +1,29 @@
+---
+title: Permissions
+description: What a member may do in a channel, with roles, special permissions, threads and timeouts counted in.
+---
+
+```rattle
+use discord_rt::permissions::{self, MANAGE_MESSAGES};
+
+let have = context.permissions(message.channel_id, author.id)?;
+if !permissions::allows(have, MANAGE_MESSAGES) {
+    context.rest.reply(message, &NewMessage::text("You can't do that."))?;
+}
+```
+
+`Context::permissions` uses the cache, and asks Discord only for what is missing there. `Cache::permissions` is the same with no requests, and gives `None` if something is missing.
+
+For a channel that the bot can't see, Discord hides the special permissions, so nobody else's are known there.
+
+Permissions are a number in which each bit stands for one of them. Join several with `|`. The reference has [all permissions](/reference/discord_rt/permissions-module).
+
+## In commands
+
+An interaction needs none of this: Discord sends what its user may do, as `member.permissions`. With the framework, [`Action::needs`](/docs/framework#who-may-use-it) checks it for you.
+
+## Before a kick or a ban
+
+Discord only lets a bot kick members whose highest role is below its own. `cache.is_above(guild_id, bot_id, user_id)` tells whether it will.
+
+Discord checks the bot's role, but knows nothing of who asked the bot. So do the same check for the moderator who used the command. [The moderator bot](/docs/examples#moderator) does that.

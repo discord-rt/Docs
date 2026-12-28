@@ -1,0 +1,45 @@
+---
+title: Cache
+description: What the bot knows without asking Discord. It takes no requests, so it is fast and has no rate limit.
+---
+
+```rattle
+if let Some(guild) = context.cache.guild(guild_id) {
+    println!("{} has {} channels", guild.name, guild.channels.len());
+}
+```
+
+What it knows depends on the bot's [intents](/docs/events#intents):
+
+| What | Which intent |
+|---|---|
+| Servers, channels, threads and roles | `GUILDS` |
+| The bot itself in each server | `GUILDS` |
+| Other members | `GUILD_MEMBERS`, and `context.load_members(guild_id)` to get all of them |
+| Who is in voice | `GUILD_VOICE_STATES` |
+| The newest messages | `GUILD_MESSAGES`, and `client.cached_messages(1000)` |
+
+## When something is missing
+
+What the cache doesn't know is `None`. That doesn't mean that it doesn't exist, so ask `context.rest` then.
+
+After a new session, which `Event::Ready` announces, the cache forgets other members, since it may have missed changes.
+
+It keeps at most 100000 members. `client.cached_members(5000)` changes that.
+
+## Asking for members
+
+`Context::load_members` gets all members of a server. For fewer, there are two others, which don't need the intent `GUILD_MEMBERS`:
+
+```rattle
+let request = context.find_members(guild_id, "ann", 10)?;
+println!("The answer to {request} comes as Event::MembersLoaded");
+```
+
+`Context::ask_for_members` takes up to 100 ids. The events have the same `request`, and `not_found` has the ids that aren't in the server.
+
+`Context::load_sounds` and `Context::load_channel_info` bring an `Event::SoundsLoaded` and an `Event::ChannelInfo`.
+
+## Outside of the bot
+
+`Client::outside_cache` keeps a copy in a database, for members that don't fit into memory and for other programs. [Large bots](/docs/large-bots#a-cache-outside-of-the-bot) shows it.

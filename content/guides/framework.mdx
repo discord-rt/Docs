@@ -1,0 +1,108 @@
+---
+title: The framework
+description: Commands with less code. It registers them, reads their options, and checks who may use them.
+---
+
+```rattle
+let sides = CommandOption::new(OptionKind::Integer, "sides", "How many sides it has").between(2, 100);
+let roll = Action::new(Command::slash("roll", "Rolls a die").option(sides), |call| {
+    let sides: u64 = call.get::<Option<u64>>("sides")?.unwrap_or(6);
+    call.say(format!("I would roll a die with {sides} sides here.").as_str())
+});
+let framework = Framework::new().add(roll).help("Shows what I can do");
+client.run_framework(framework)?;
+```
+
+<Chat>
+  <Message to="/roll">I would roll a die with 6 sides here.</Message>
+</Chat>
+
+At the start, the framework compares the commands with those that Discord has, and only writes them if something changed.
+
+<Callout kind="warning">
+**They replace all commands that the bot had.** A bot with other commands too takes `Framework::registered_by_hand`, and passes `framework.commands()` and its own to `Rest::update_commands`.
+</Callout>
+
+`Framework::in_guild` registers them for one server only.
+
+## Other events
+
+A bot that also wants other events calls the framework from its own function:
+
+```rattle
+let framework = Framework::new().help("Shows what I can do");
+client.run(move |context, event| {
+    if framework.handle(context, event) {
+        return;
+    }
+    if let Event::Message(message) = event {
+        println!("{}", message.content);
+    }
+})?;
+```
+
+[The moderator bot](/docs/examples#moderator) is a whole bot like that.
+
+## Answers
+
+`Call::say`, `Call::whisper` and `Call::send` answer. If there was an answer already, they send another message. `Call::answer` takes any `Reply`, such as a form.
+
+For anything that takes longer than 3 seconds, call `call.later(is_hidden)` first.
+
+Don't mix these with `context.rest.answer`, since the call wouldn't know about it.
+
+## Options
+
+`call.get::<T>(name)` gives an option as a `String`, `u64`, `i64`, `f64`, `bool`, `User`, `Member`, `Role`, `Channel` or `Attachment`. If the user left it out, that is an error. An `Option<T>` is `None` then.
+
+`.suggest(option, function)` makes suggestions while the user types.
+
+## Who may use it
+
+```rattle
+let purge = Action::new(Command::slash("purge", "Deletes messages"), |call| call.say("Done."))
+    .needs(permissions::MANAGE_MESSAGES)
+    .bot_needs(permissions::MANAGE_MESSAGES)
+    .cooldown(Cooldown::user(Duration::from_secs(10)))
+    .cooldown(Cooldown::server(Duration::from_secs(60)).uses(10));
+```
+
+<Chat>
+  <Message to="/purge" isHidden>You need the permission MANAGE_MESSAGES.</Message>
+</Chat>
+
+The checks run in this order, with `Framework::before` ahead of the cooldowns:
+
+| Check | What it wants |
+|---|---|
+| `Action::server_only` | It is used in a server |
+| `Action::needs` | The member has these permissions, in a server |
+| `Action::bot_needs` | The bot has these permissions in the channel |
+| `Action::owner_only` | The user owns the bot, or is an admin or developer of its team. `Framework::owners` names others |
+| `Action::cooldown` | It wasn't used too often by a user, in a server or in a channel |
+
+Cooldowns are kept in memory, so a restart forgets them, and each process counts for itself.
+
+<Callout kind="warning">**Buttons and forms have no such checks.** Anyone who sees a button can press it, so check in the function if that matters.</Callout>
+
+## Subcommands, buttons and forms
+
+```rattle
+let user = CommandOption::new(OptionKind::User, "user", "For whom").required();
+let give = CommandOption::new(OptionKind::Subcommand, "give", "Gives a cookie").option(user);
+let framework = Framework::new()
+    .add(Action::group(Command::slash("cookie", "All about cookies")).sub(give, |call| {
+        let user: User = call.get("user")?;
+        call.say(format!("A cookie for {}", user.name()).as_str())
+    }))
+    .component("eat", |call| call.whisper(format!("You ate cookie {}.", call.argument).as_str()))
+    .form("recipe", |call| call.whisper("Thank you!"));
+```
+
+The button with the id `eat:7` calls the function for `eat`, and `call.argument` is `7`. `Action::sub_in` adds a subcommand in a group.
+
+## Errors
+
+A function that gives `Err(Error::Say(text))` shows the text to the user, and to nobody else. For any other error, the user only sees that it didn't work, and [the log](/docs/running#log-and-a-clean-stop) has the reason.
+
+`Framework::on_error` takes all of them instead. `Framework::after` runs at the end, with the result.

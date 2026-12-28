@@ -1,0 +1,30 @@
+---
+title: Build with Claude Code
+description: A skill asks what your bot should do, writes a plan, and builds and tests the bot once you approve.
+---
+
+## Install it
+
+In [Claude Code](https://code.claude.com):
+
+```text
+/plugin marketplace add discord-rt/discord.rt
+/plugin install discord-bot@discord-rt
+/reload-plugins
+```
+
+Then write `/discord-bot:discord-bot`, or just "make me a Discord bot". It speaks your language. For a newer version, use `/plugin marketplace update discord-rt`.
+
+Without a plugin, copy the folder [skills/discord-bot](https://github.com/discord-rt/discord.rt/tree/{{TAG}}/plugins/discord-bot/skills/discord-bot) to `~/.claude/skills/discord-bot`. It is `/discord-bot` then.
+
+## What you need
+
+- A Mac, or x86-64 Linux, with Docker running.
+- Rattle's compiler, from [step 1 of the tutorial](/docs/first-bot#install-the-compiler).
+- A bot in Discord's developer portal. The skill says how to make one.
+
+## Good to know
+
+- **It never asks for your token.** You write it in the bot's `.env` yourself. Don't paste it in the chat.
+- **It can't make everything.** There is no music from YouTube or Spotify, and nothing ready for the data of other websites. It says so while it asks.
+- Try a new bot in a server for tests first. The skill's own tests use [a pretend Discord](/docs/testing).

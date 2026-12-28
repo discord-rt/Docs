@@ -1,0 +1,46 @@
+{
+  "name": "discord-rt-docs",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "preview": "python3 -m http.server 4173 --directory out",
+    "typecheck": "next typegen && tsc --noEmit",
+    "sync": "node scripts/sync.ts",
+    "check": "node scripts/check.ts"
+  },
+  "dependencies": {
+    "@mdx-js/mdx": "^3.1.1",
+    "clsx": "^2.1.1",
+    "cmdk": "^1.1.1",
+    "github-slugger": "^2.0.0",
+    "gray-matter": "^4.0.3",
+    "hast-util-to-html": "^9.0.7",
+    "lucide-react": "^1.96.0",
+    "minisearch": "^7.3.0",
+    "next": "^16.5.3",
+    "radix-ui": "^1.10.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "rehype-slug": "^6.0.0",
+    "remark-gfm": "^4.0.1",
+    "remark-parse": "^11.0.0",
+    "remark-rehype": "^11.1.2",
+    "server-only": "^0.0.1",
+    "shiki": "^4.8.2",
+    "tailwind-merge": "^3.7.3",
+    "unified": "^11.0.5"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.3.5",
+    "@types/hast": "^3.0.5",
+    "@types/mdx": "^2.0.14",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^7.1.2"
+  }
+}

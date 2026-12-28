@@ -1,0 +1,62 @@
+---
+title: Components
+description: Messages made of blocks instead of a text and embeds. Discord calls this Components V2.
+---
+
+The library turns it on by itself as soon as a message has a block.
+
+```rattle
+use discord_rt::{
+    Block, Button, ButtonStyle, CollapsibleItem, Container, Error, Media, NewMessage, Rest, Section, ThumbnailSize,
+};
+
+fn welcome(rest: &Rest, channel_id: u64, picture: Vec<u8>) -> Result<(), Error> {
+    let person = Section::with_thumbnail("## Welcome, Ann", Media::file("ann.png"), ThumbnailSize::Medium)
+        .text("Good to have you here.");
+    let start = Section::with_button("Ready?", Button::new(ButtonStyle::Success, "start", "Start"));
+    let card = Container::new()
+        .color(0x57f287)
+        .block(Block::section(person))
+        .block(Block::line())
+        .block(Block::section(start));
+    let message = NewMessage::new()
+        .container(card)
+        .collapsible(vec![CollapsibleItem::new("Rules", vec![Block::text("Be kind.")])])
+        .file("ann.png", picture);
+    rest.send_message(channel_id, &message)?;
+    Ok(())
+}
+```
+
+This is roughly what people see:
+
+<WelcomeCard />
+
+## The blocks
+
+| Block | What it shows |
+|---|---|
+| `Block::text` | Text with Discord's formatting |
+| `Block::section` | Up to three texts with a button, a picture or an overflow menu beside them |
+| `Block::gallery` | 1 to 10 pictures or videos |
+| `Block::file` | A file |
+| `Block::line`, `Block::separator` | A line, or space |
+| `Block::row` | Up to five buttons and overflow menus, or one menu to select from |
+| `NewMessage::container` | A box with a color, which holds any of the above |
+| `NewMessage::collapsible`, `Container::collapsible` | Parts that users open and close |
+
+An `OverflowMenu` is a button that opens a list of actions.
+
+## When somebody clicks
+
+A click comes as `Event::Interaction`, and `interaction.name` is the id of the button or of the menu's action. It needs an answer within 3 seconds, like [a command](/docs/commands#answer-them). [The framework](/docs/framework#subcommands-buttons-and-forms) can call a function for each id.
+
+## Limits
+
+- A message with blocks can't also have a text, embeds or rows. The library refuses to send one. `Block::text` and `Block::row` take their place.
+- A message can have 40 components, counting those inside others, and 4000 characters in all its texts together. The library checks both before it sends.
+- A file only shows if `Block::file`, `Media::file` or a thumbnail names it.
+- Mentions in blocks ping nobody unless the message allows it, as in [any other message](/docs/messages#pings).
+- To answer late, send `Reply::Later` first and the blocks with `Rest::edit_answer`.
+
+<Callout kind="warning">An edit with blocks replaces all of the old message, and also turns an ordinary message into one with blocks. **Discord allows no way back.**</Callout>

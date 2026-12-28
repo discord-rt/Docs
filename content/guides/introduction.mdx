@@ -1,0 +1,70 @@
+---
+title: Introduction
+description: discord.rt is a library for writing Discord bots in Rattle. It covers Discord's bot API from slash commands to voice, and is written in Rattle itself.
+---
+
+This is a complete bot. It connects, waits for messages, and answers `!ping`:
+
+```rattle title="src/main.rt"
+use discord_rt::{Client, Error, Event, NewMessage, Token, intents};
+
+fn run() -> Result<(), Error> {
+    let client = Client::new(Token::from_env()?, intents::GUILD_MESSAGES | intents::MESSAGE_CONTENT);
+    client.run(|context, event| {
+        if let Event::Message(message) = event {
+            if message.content.as_str() == "!ping" {
+                if let Err(error) = context.rest.reply(message, &NewMessage::text("Pong!")) {
+                    eprintln!("{error}");
+                }
+            }
+        }
+    })
+}
+
+fn main() -> u8 {
+    match run() {
+        Ok(()) => 0,
+        Err(error) => {
+            eprintln!("{error}");
+            1
+        }
+    }
+}
+```
+
+<Chat>
+  <Message from="ann">!ping</Message>
+  <Message>Pong!</Message>
+</Chat>
+
+Three types do most of the work. `Client` is where a bot starts. `Event` says what happened on Discord. `Rest` does things there, and your handler finds it at `context.rest`.
+
+## Before you use it
+
+<Callout kind="warning">
+**Don't use this for anything that matters.** Rattle is an unmaintained research preview, and nobody has audited its security or this library's.
+</Callout>
+
+- Bots only run on **x86-64 Linux**. You build and run them in Docker, on a Mac or on Linux. Nobody has tried it on Windows.
+- The library encrypts its connections with its own TLS client, which no expert has reviewed. [A tunnel](/docs/tunnel) lets a well-known program do that instead.
+- This is an unofficial project. It has nothing to do with Discord Inc. or Anthropic.
+
+## What it does
+
+| Part | What you get |
+|---|---|
+| [Events](/docs/events) | A gateway connection that resumes and reconnects by itself |
+| [Messages](/docs/messages) and [servers](/docs/servers) | Messages, files, channels, roles, webhooks, polls and the rest of the API, within Discord's rate limits |
+| [Commands](/docs/commands) | Slash commands, menus, autocomplete, buttons and forms |
+| [The framework](/docs/framework) | Typed options, checks, cooldowns and `/help`, if you want them |
+| [Components](/docs/components) | Messages made of blocks, which Discord calls Components V2 |
+| [Cache](/docs/cache) | What the bot knows without asking, and what a member may do |
+| [Voice](/docs/voice) | MP3 and Opus files in voice channels, with end-to-end encryption |
+| [HTTP](/docs/http) | Commands without a gateway, sign-in and linked roles |
+| [Tests](/docs/testing) | A pretend Discord that needs no token |
+
+Two defaults keep you safe. A message pings nobody unless you name whom it may ping, and the token can't be printed.
+
+## Where to go next
+
+If this is your first bot, [set it up step by step](/docs/first-bot). If you have a Rattle project already, [add the library to it](/docs/existing-project). If you use Claude Code, [a skill can build the bot with you](/docs/claude-code).

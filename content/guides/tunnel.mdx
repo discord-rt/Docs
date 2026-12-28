@@ -1,0 +1,74 @@
+---
+title: The tunnel
+description: A well-known program, stunnel, encrypts the connections to Discord instead of the library.
+---
+
+The library can encrypt its connections itself, but no expert has reviewed [that code](/docs/encryption), and it carries your token. Until one has, let [stunnel](https://www.stunnel.org) do it, beside the bot.
+
+## Set it up
+
+On Debian or Ubuntu, install it, and save the file below as `stunnel.conf`:
+
+```sh
+sudo apt install stunnel4 ca-certificates
+stunnel stunnel.conf
+```
+
+```ini title="stunnel.conf"
+; Encrypts the library's connections to Discord.
+; It listens only on this machine, and refuses any server without Discord's certificate.
+foreground = yes
+
+[rest]
+client = yes
+accept = 127.0.0.1:4430
+connect = discord.com:443
+sni = discord.com
+CAfile = /etc/ssl/certs/ca-certificates.crt
+verifyChain = yes
+checkHost = discord.com
+sslVersionMin = TLSv1.2
+
+[gateway]
+client = yes
+accept = 127.0.0.1:4431
+connect = gateway.discord.gg:443
+sni = gateway.discord.gg
+CAfile = /etc/ssl/certs/ca-certificates.crt
+verifyChain = yes
+checkHost = gateway.discord.gg
+sslVersionMin = TLSv1.2
+```
+
+Then tell the bot to use it, and start it in the same machine or container:
+
+```rattle
+let client = Client::new(Token::from_env()?, intents::GUILD_MESSAGES).tunnel(Tunnel::new());
+```
+
+`Tunnel::new` means `127.0.0.1`, with port 4430 for `discord.com` and 4431 for `gateway.discord.gg`. `Tunnel::on_ports` sets others.
+
+## Start it with the bot
+
+If [systemd starts the bot](/docs/hosting#run-it), it has to start the tunnel too. On Debian and Ubuntu:
+
+```sh
+sudo cp stunnel.conf /etc/stunnel/discord.conf
+sudo systemctl enable --now stunnel@discord
+```
+
+Then add `Wants=stunnel@discord.service` under `[Unit]` of the bot's service, and write `After=network-online.target stunnel@discord.service`.
+
+With Docker, the tunnel has to run in the same container or share its network, since the library only accepts one on `127.0.0.1`.
+
+## What this means for the token
+
+- The token is in the clear between the bot and stunnel. The library refuses a tunnel that isn't on a loopback address, so that never crosses a network.
+- Root on that machine can read it there. So can a program that listens on those ports before stunnel does. Don't run the bot beside programs that you don't trust.
+- Keep `verifyChain` and `checkHost`. Without them, anyone on the way to Discord could take the token.
+
+## Limits
+
+Discord names a server of its own for resuming a session. A tunnel has a fixed target, so the library resumes at `gateway.discord.gg`. Discord says that this can cause more disconnects.
+
+[Voice](/docs/voice#encryption) doesn't go through the tunnel.

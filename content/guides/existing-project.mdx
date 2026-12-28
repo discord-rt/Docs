@@ -1,0 +1,82 @@
+---
+title: Add it to a project
+description: Rattle has no package manager, so Bazel gets the library from the tag of a release.
+---
+
+You need Rattle's compiler in `/rattle`. The container that [`toolchain/install.sh`](/docs/first-bot#install-the-compiler) sets up has it there.
+
+## The Bazel files
+
+<Tabs>
+<Tab title="MODULE.bazel">
+
+```python title="MODULE.bazel"
+module(name = "mybot")
+
+bazel_dep(name = "discord_rt")
+git_override(
+    module_name = "discord_rt",
+    remote = "https://github.com/discord-rt/discord.rt.git",
+    tag = "{{TAG}}",
+)
+
+bazel_dep(name = "rattle")
+local_path_override(
+    module_name = "rattle",
+    path = "/rattle/rattle",
+)
+```
+
+</Tab>
+<Tab title="BUILD.bazel">
+
+```python title="BUILD.bazel"
+load("@rattle//bazel:rules.bzl", "rattle_binary")
+
+rattle_binary(
+    name = "mybot",
+    proved = False,
+    deps = [
+        "@discord_rt",
+        "@rattle//library/std",
+    ],
+)
+```
+
+</Tab>
+<Tab title=".bazelversion">
+
+```text title=".bazelversion"
+9.3.1
+```
+
+</Tab>
+</Tabs>
+
+Your project needs the second override even though the library has one too, because Bazel only follows those of the project that it builds. Without it, you get `bad bazel_dep on module 'rattle' with no version`.
+
+The code goes in `src/main.rt`, which has to start with this line:
+
+```rattle title="src/main.rt"
+#![targets("x86_64-linux")]
+```
+
+## Build it
+
+Start the container with your project's folder:
+
+```sh
+docker run --rm -it --platform linux/amd64 -v rattle-toolchain:/rattle:ro -v mybot-cache:/root/.cache -v "$PWD:/work" discord-rt-toolchain bazel build //:mybot
+```
+
+The first build takes some minutes, since it compiles Rattle's own library too.
+
+## The other libraries
+
+| Name for Bazel | What it is |
+|---|---|
+| `@discord_rt` | The library itself |
+| `@discord_rt//:discord_voice` | [Voice channels](/docs/voice) |
+| `@discord_rt//:discord_mock` | [A pretend Discord](/docs/testing), for `test_deps` |
+
+[tests/outside](https://github.com/discord-rt/discord.rt/tree/{{TAG}}/tests/outside) is a small project like this one, and GitHub builds it with the library's tests.

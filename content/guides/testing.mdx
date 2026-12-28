@@ -1,0 +1,108 @@
+---
+title: Testing
+description: discord_mock is a pretend Discord. A test runs your bot there and does what users do, with no token and no internet.
+---
+
+A project that [`new_bot.sh`](/docs/first-bot#make-the-project) made has it already, with a first test in `src/tests.rt`. In another one, add it to the crate with your bot:
+
+```python title="BUILD.bazel"
+rattle_library(
+    name = "bot",
+    ...
+    test_deps = ["@discord_rt//:discord_mock"],
+)
+```
+
+## A test
+
+```rattle title="src/tests.rt"
+use discord_mock::Discord;
+
+fn framework() -> Framework {
+    Framework::new().add(Action::new(Command::slash("ping", "Says pong"), |call| call.say("Pong!")))
+}
+
+#[test]
+fn says_pong() {
+    let discord = Discord::start();
+    let guild_id = discord.add_guild("Home");
+    let channel_id = discord.add_channel(guild_id, "general");
+    let ann = discord.add_user("ann");
+    discord.join(guild_id, ann);
+    let client = discord.client(intents::GUILDS);
+    std::thread::spawn(move || client.run_framework(framework()));
+
+    let answer = discord.use_command(channel_id, ann, "ping", &[]);
+    assert!(answer.text() == "Pong!" && !answer.is_hidden);
+}
+```
+
+So the bot has to take its `Client` from outside, or at least its commands or its handler, as `framework()` here.
+
+## What users do
+
+| Function | What happens |
+|---|---|
+| `Discord::say` | A user writes a message |
+| `Discord::react` | A user reacts |
+| `Discord::use_command`, `Discord::use_on_message`, `Discord::use_on_user` | A user uses a command, and the bot answers |
+| `Discord::suggestions` | A user types, and the bot suggests |
+| `Discord::click`, `Discord::choose` | A user presses a button or chooses in a menu |
+| `Discord::submit` | A user sends a form |
+| `Discord::join`, `Discord::leave`, `Discord::give_role` | Members change |
+
+Those for commands, clicks and forms wait for the bot's answer and give it. For all others, `Discord::next_message` waits for what the bot writes, `Discord::is_silent` checks that it writes nothing, and `Discord::wait_until` waits for anything else.
+
+What a real user can't do ends the test, such as using a command without the permissions for it, or clicking a disabled button. So does a bot that says nothing for 10 seconds. The test's output then has a line that starts with `discord_mock:` and says why.
+
+## When Discord says no
+
+```rattle
+use discord_mock::Discord;
+
+fn check(discord: &Discord, guild_id: u64, channel_id: u64, ann: u64, bob: u64) {
+    // The next ban fails.
+    let body = Value::object().with("code", Value::from_u64(50013)).with("message", Value::from_text("Missing Permissions"));
+    discord.answer_once("PUT", format!("/guilds/{guild_id}/bans/{bob}").as_str(), 403, body);
+    let answer = discord.use_command(channel_id, ann, "ban", &[("who", Value::from_id(bob))]);
+    assert!(answer.is_hidden && !discord.is_banned(guild_id, bob));
+}
+```
+
+`Discord::answer_with` does the same from then on, also for endpoints that the mock doesn't know. `Discord::requests` has everything that the bot asked for. `Discord::send_event` sends any event, and `Discord::break_connection` breaks the bot's connection.
+
+## Voice
+
+`discord_mock` has a voice server too, with real encryption. `Voice::for_tests` connects to it.
+
+```rattle
+use discord_mock::Discord;
+use discord_voice::Voice;
+
+fn plays_something(bot: fn(&Voice, Client)) {
+    let discord = Discord::start();
+    let guild_id = discord.add_guild("Home");
+    let channel_id = discord.add_voice_channel(guild_id, "Music");
+    let ann = discord.add_user("ann");
+    discord.join(guild_id, ann);
+    discord.enter_voice(channel_id, ann);
+
+    let voice = Voice::for_tests();
+    let client = voice.attach(discord.client(intents::GUILDS | intents::GUILD_VOICE_STATES));
+    // Your bot, which joins the channel and plays.
+    bot(&voice, client);
+
+    discord.wait_until(move |it| !it.heard(channel_id).is_empty());
+}
+```
+
+`Discord::heard` has the packets that the users in the channel could decrypt. The test fails if they couldn't, or if a packet wasn't encrypted.
+
+## What a passing test doesn't say
+
+- The mock doesn't check what the **bot** may do. A bot without `BAN_MEMBERS` can ban here.
+- Its checks of messages, commands and forms are few. The library checks most limits itself before it sends.
+- There are no rate limits, and no files to download. A user can't give a file to a command.
+- It sends events for what it knows, and nothing for what `answer_with` answers.
+
+So try a new version of your bot in a server for tests too.

@@ -1,0 +1,38 @@
+---
+title: Collectors
+description: Waiting for the next messages, reactions, clicks or a form, without holding a thread.
+---
+
+A collector calls one function for each thing that comes, and another at the end.
+
+```rattle
+let question = rest.send_message(channel_id, &NewMessage::text("What is your favorite color?"))?;
+let answers = Collector::messages(question.channel_id, Duration::from_secs(30))
+    .filter(|message| message.content.len() < 30)
+    .most(5);
+context.collect(
+    answers,
+    |context, message| {
+        let _ = context.rest.react(message.channel_id, message.id, &Emoji::unicode("\u{1f44d}"));
+    },
+    |_, all, reason| println!("{} answers, and it ended with {reason:?}", all.len()),
+);
+```
+
+## When it ends
+
+It ends when its time is over, when there are enough, when you call `stop` on what `Context::collect` gives, or when the bot stops. The function for the end runs once in each case, after all others are done.
+
+Without `most`, it ends after 1000, since it keeps all that it collects.
+
+## What it takes
+
+- **`from(user_id)`** only takes what comes from one user. Without it, everyone's clicks count.
+- It leaves out messages of bots and the bot's own reactions. **`with_bots()`** takes them too.
+- The bot needs [the intents](/docs/events#intents) for what it collects. Clicks and forms need none.
+
+## Next to your handler
+
+Your handler gets the same events too. `context.is_collected()` says that a collector took this one, and a framework then leaves clicks and forms alone.
+
+Clicks and forms need an answer within 3 seconds, so give it in the first function.

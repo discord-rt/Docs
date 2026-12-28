@@ -1,0 +1,27 @@
+---
+title: Errors
+description: Every function that talks to Discord gives a Result with the same type of error.
+---
+
+| Error | What it means |
+|---|---|
+| `Discord { status, code, message }` | Discord said no. Code 50013 means that the bot lacks a permission, and 50001 that it can't see the channel |
+| `RateLimited(wait)` | The wait would be too long. The library waits for shorter ones by itself |
+| `Connection(why)` | Discord can't be reached. The library has tried again already, where that is safe |
+| `Unauthorized` | The token is wrong. The bot stops asking, since Discord blocks those who go on |
+| `BadAnswer(why)` | Discord's answer makes no sense. What you asked for may have happened |
+| `Invalid(why)` | The library didn't send it, since Discord would refuse it |
+| `Limit(why)` | The same, for something too long, too large or missing. The text says which part |
+| `Say(text)` | A text for the user, from a function of [the framework](/docs/framework#errors). The library gives it nowhere else |
+
+They are variants of `Error`. End a `match` on it with `_`, since [new versions may add some](/docs/stability).
+
+## Rate limits
+
+Discord allows most bots 50 requests a second, and the library never sends more. It also learns the limits of each endpoint from Discord's answers, and waits when it has to.
+
+If Discord gave your bot more, `client.requests_per_second(200)` says so. If the bot runs as several processes, [they can share one count](/docs/large-bots#limits-that-processes-share).
+
+## Panics
+
+A panic ends the whole bot, since Rattle can't catch one. So avoid `unwrap` in handlers, and let [systemd or Docker](/docs/hosting) start the bot again if it happens anyway.

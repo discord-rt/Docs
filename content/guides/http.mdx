@@ -1,0 +1,115 @@
+---
+title: Interactions over HTTP
+description: Discord calls the bot at an address of its own, so the bot needs no lasting connection.
+---
+
+That fits a bot with only commands, buttons and forms. It is also the only way to hear that somebody added the bot to their account, and the base for [signing in](/docs/sign-in).
+
+<Callout>This is tested against a pretend Discord, with forged, changed, old and repeated requests. **It hasn't run with the real Discord yet.**</Callout>
+
+```rattle title="src/main.rt"
+fn main() {
+    if let Err(problem) = start() {
+        eprintln!("{problem}");
+        std::process::exit(1);
+    }
+}
+
+fn start() -> Result<(), discord_rt::Error> {
+    use discord_rt::*;
+
+    let endpoint = Endpoint::new("127.0.0.1:8080")?.signed_by(PublicKey::from_env()?);
+    let ping = Action::new(Command::slash("ping", "Says pong"), |call| call.say("Pong!"));
+    Client::new(Token::from_env()?, 0)
+        .endpoint(endpoint)
+        .without_gateway()
+        .run_framework(Framework::new().add(ping))
+}
+```
+
+Handlers, [the framework](/docs/framework) and [collectors](/docs/collectors) for clicks work as they do over the gateway. What is missing is everything that Discord only sends there: messages, members, the cache, and showing as online.
+
+## Set it up
+
+<Steps>
+<Step>
+
+### Give the bot its public key
+
+Set `DISCORD_PUBLIC_KEY` to the "Public Key" on the page "General Information" of the [developer portal](https://discord.com/developers/applications). It isn't secret.
+
+</Step>
+<Step>
+
+### Put a reverse proxy before it
+
+Discord only calls addresses with HTTPS. The bot's server has none, so another program does that and passes the requests on.
+
+<Tabs>
+<Tab title="Caddy">
+
+This is the whole file, and Caddy gets the certificate by itself:
+
+```text title="Caddyfile"
+bot.example.com {
+    reverse_proxy 127.0.0.1:8080
+}
+```
+
+</Tab>
+<Tab title="nginx">
+
+Within a `server` that has its certificate:
+
+```text title="nginx.conf"
+location / {
+    proxy_pass http://127.0.0.1:8080;
+}
+```
+
+</Tab>
+</Tabs>
+
+The proxy must not change the body, or the signature is wrong.
+
+</Step>
+<Step>
+
+### Start the bot, then tell Discord
+
+Write the address into "Interactions Endpoint URL" on the same page. Discord calls it at once, and saves it only if the bot answers rightly, so the bot has to run already.
+
+</Step>
+</Steps>
+
+<Callout kind="warning">From then on, **Discord sends no interactions over the gateway any more**, until you empty that field.</Callout>
+
+## Is it really Discord?
+
+Anybody can call a public address. So Discord signs each request, and the library checks that before anything else. A request that is forged, changed or older than 10 minutes gets the status 401, and no handler sees it. So the machine's clock has to be right. None of this can be turned off.
+
+Discord sends wrong signatures on purpose now and then, to see whether a bot checks them. With `LogLevel::Debug`, the log shows those.
+
+If your bot has another web server already, `PublicKey::verify` checks one request.
+
+## Addresses and limits
+
+- `127.0.0.1` means that only programs on the same machine reach the bot. If it runs in a container of its own, listen at `0.0.0.0:8080`, and don't publish that port to the internet.
+- The bot takes 200 requests at once, gives each 5 seconds to come in, and takes bodies of up to 1 MB. Limits for single visitors are the proxy's work.
+
+## Webhook events
+
+Discord can tell the bot of a few things over HTTP that it doesn't say over the gateway:
+
+```rattle
+let endpoint = Endpoint::new("127.0.0.1:8080")?.signed_by(PublicKey::from_env()?);
+client.endpoint(endpoint).run(|_, event| match event {
+    Event::AppAuthorized { user, scopes, .. } => println!("{} added the bot: {scopes:?}", user.username),
+    Event::AppDeauthorized { user } => println!("{} removed it", user.username),
+    _ => {}
+})?;
+```
+
+This bot uses the gateway too. On the page "Webhooks" of the portal, write the address into "Endpoint URL", turn on "Events", and choose which. The same address can take interactions.
+
+If the handlers have too much to do, the bot says so, and Discord sends the event again later.

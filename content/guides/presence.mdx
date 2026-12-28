@@ -1,0 +1,29 @@
+---
+title: Presence
+description: The status under the bot's name, and seeing who else is online.
+---
+
+## The bot's own
+
+```rattle
+let client = Client::new(token, intents::GUILDS).presence(Presence::online().watching("the logs"));
+```
+
+`context.set_presence(&Presence::idle().saying("Back at noon"))` changes it later.
+
+## That of others
+
+What others do comes as `Event::PresenceChanged`. The cache only keeps it if you say how much, since presences change all the time:
+
+```rattle
+let wanted = intents::GUILDS | intents::GUILD_PRESENCES;
+Client::new(token, wanted).cached_presences(5000).run(|context, event| {
+    if let Event::PresenceChanged(new) = event {
+        let was_online = context.old_presence().is_some();
+        let count = context.cache.presences(new.guild_id.unwrap_or(0)).len();
+        println!("{} was online before: {was_online}. Now {count} are.", new.user_id);
+    }
+})?;
+```
+
+`GUILD_PRESENCES` has to be turned on in the developer portal. Only those who are online are kept, so `None` means that somebody is offline, or that the bot doesn't know.

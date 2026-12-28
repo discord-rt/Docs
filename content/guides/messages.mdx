@@ -1,0 +1,53 @@
+---
+title: Messages
+description: Sending and answering, who gets a ping, and text that shows as it was typed.
+---
+
+`context.rest.reply` answers a message, and `context.rest.send_message` writes to a channel. Both take a `NewMessage`, which can also have embeds, files, polls, buttons and [blocks](/docs/components).
+
+## Pings
+
+A message pings nobody unless you allow it, even if its text has `@everyone` or a mention from a user:
+
+```rattle
+let message = NewMessage::text(format!("Hello <@{user_id}>!").as_str()).allow_user(user_id);
+rest.send_message(channel_id, &message)?;
+```
+
+## Text from users
+
+Text from users can have formatting in it. `escape` shows it as it was typed, and there are helpers for the rest:
+
+```rattle
+let joined = member.joined_at.as_deref().and_then(seconds_of).unwrap_or(0);
+let text = format!("{} came {}", bold(escape(user.name()).as_str()), timestamp(joined, TimeStyle::Relative));
+```
+
+Everyone sees a `timestamp` in their own time zone. The reference lists [all of these helpers](/reference/discord_rt/functions).
+
+## Polls
+
+```rattle
+let poll = NewPoll::new("Pizza or pasta?").answer("Pizza").answer("Pasta").hours(2);
+rest.send_message(channel_id, &NewMessage::new().poll(poll))?;
+```
+
+## Long lists of messages
+
+Discord gives long lists in pages. This gets one page after the other, up to a number that you give:
+
+```rattle
+let messages = rest.all_messages(channel_id, 500)?;
+```
+
+Each page is a request, and counts toward Discord's limits. If you only need the newest messages, [the cache](/docs/cache) can keep them.
+
+## Limits
+
+The library checks lengths and numbers before it sends anything, and says which part is wrong:
+
+```text
+embed 1: the title has 300 characters, and Discord takes 256
+```
+
+It also keeps to Discord's rate limits by itself, and tries again after a short failure without sending a message twice. [Errors](/docs/errors) has the details.

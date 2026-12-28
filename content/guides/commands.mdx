@@ -1,0 +1,39 @@
+---
+title: Slash commands
+description: Registering commands, reading their options, and answering within Discord's 3 seconds.
+---
+
+This page shows commands without the framework. For more than a few, [the framework](/docs/framework) registers them, reads the options and checks who may use them.
+
+## Register them
+
+Commands are set once, for one server or for all of them. Those of one server are there at once.
+
+```rattle
+let echo = Command::slash("echo", "Repeats a text")
+    .option(CommandOption::new(OptionKind::Text, "text", "What to say").required());
+rest.set_commands(rest.me()?.id, Some(guild_id), &[echo])?;
+```
+
+## Answer them
+
+A command comes as `Event::Interaction`, and has to be answered within 3 seconds:
+
+```rattle
+if interaction.kind == InteractionKind::Command && interaction.name.as_str() == "echo" {
+    let text = interaction.option("text").as_text().unwrap_or("Nothing");
+    rest.answer(interaction, &Reply::text(text))?;
+}
+```
+
+If the connection breaks during `Rest::answer`, the library tries again until the 3 seconds are over.
+
+## Answers that take longer
+
+Answer with `Reply::Later` first, which shows that the bot is thinking. Then fill the answer in with `Rest::edit_answer`.
+
+`Rest::follow_up` sends more messages after the answer. If the connection breaks there, you get an error, and the message may have arrived. Sending it again could show it twice. After `Reply::Later`, `follow_up` only sends again by itself once `edit_answer` has filled in the answer.
+
+## Buttons, menus and forms
+
+They come as interactions too, and `interaction.name` is the id that you gave them. [Components](/docs/components) and [Forms](/docs/forms) show how to make them.

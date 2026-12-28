@@ -1,0 +1,41 @@
+---
+title: Listening
+description: The bot hears nobody unless your code names them, and that is only for users who agreed to it.
+---
+
+The bot joins as deafened, and asks Discord to send it no sound. `VoiceCall::listen_to` changes that for one user.
+
+<Callout kind="warning">**Ask first.** In many countries it is a crime to record people who don't know of it, and Discord's terms want them to agree too.</Callout>
+
+```rattle
+use discord_voice::{Voice, VoiceCall};
+
+/// `on_sound` gets 48000 samples a second for each channel, the left and the right in turn.
+fn new_voice() -> Voice {
+    Voice::new().on_sound(|call, sound| {
+        if sound.is_start {
+            println!("User {} starts to talk in server {}", sound.user_id, call.guild_id());
+        }
+        let loudest = sound.samples.iter().map(|it| it.unsigned_abs()).max().unwrap_or(0);
+        println!("{loudest} of 32768");
+    })
+}
+
+/// For a button that says "You may listen to me".
+fn agreed(call: &VoiceCall, interaction: &Interaction) -> Result<(), Error> {
+    call.listen_to(interaction.user.id)
+}
+```
+
+## What the library makes sure of
+
+- **Packets of everybody else are thrown away, still encrypted.** That also holds if Discord sends them without being asked.
+- **It ends by itself** when the user leaves the channel, or when the bot goes to another one. Then they have to agree again. `VoiceCall::stop_listening_to` ends it at once.
+- **Everybody can see it.** While the bot listens to somebody, Discord doesn't show it as deafened.
+- The library keeps nothing. Say what you do with the sound, and don't keep it longer than you need it.
+
+## It may stop working
+
+Discord doesn't promise that bots can hear, and doesn't describe how a bot asks for one user's sound. It worked in a real call on 27 December 2026, with one user.
+
+The first 20 ms or so of each user can be missing. Lost packets are filled in, as Opus does it.

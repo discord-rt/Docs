@@ -1,0 +1,31 @@
+---
+title: Token, log and shutdown
+description: Keeping the token safe, seeing what the library does, and stopping without losing work.
+---
+
+## The token
+
+Whoever has the token controls the bot. `Token::from_env` reads it from `DISCORD_TOKEN`, and the library never prints it, also not with `{:?}`.
+
+Data from Discord can have other secrets, such as the token of a webhook. `{:?}` hides those too, but `to_json` doesn't, so use `to_log` for a log. Keep all of them out of the code and out of Git.
+
+## Log and a clean stop
+
+```rattle
+let client = Client::new(Token::from_env()?, intents::GUILDS)
+    .stops_on_signals()?
+    .log_level(LogLevel::Debug)
+    .logger(|level, text| println!("[{level:?}] {text}"));
+```
+
+- **`Client::stops_on_signals`** ends the bot well at Ctrl-C, `docker stop` and `systemctl stop`. It shows as offline at once, and handlers finish. A second Ctrl-C doesn't wait for them. Call it before your program starts a thread.
+- **`Client::logger`** gets the lines that the library writes about itself, which go to standard error otherwise. No token is in them.
+- **`Client::log_level`** leaves out what matters less. At first, that is only `Debug`.
+
+## Latency
+
+`context.latency(shard)` says how long Discord took to answer the last heartbeat.
+
+## Compression
+
+`Client::compressed` lets Discord compress what it sends. That is worth it for bots in many large servers.

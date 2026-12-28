@@ -1,0 +1,143 @@
+---
+title: Playing sound
+description: The library discord_voice joins voice channels and plays files there, with end-to-end encryption.
+---
+
+<Callout kind="warning">
+**Voice is new.** On the real Discord it has only been in a few short calls, and no expert has reviewed its encryption. Everybody in a call relies on all others to do that right, and the bot is one of them. For music in a server of friends, the risk is small. If a call has to stay secret, don't bring this bot into it.
+</Callout>
+
+## The first sound
+
+The bot needs one more library in its `BUILD.bazel`, next to `discord_rt`:
+
+```python title="BUILD.bazel"
+"@discord_rt//:discord_voice",
+```
+
+It also needs the intent `GUILD_VOICE_STATES`, and the permissions to see the channel, to connect and to speak.
+
+```rattle title="src/main.rt"
+use discord_rt::{Client, Context, Error, Event, Interaction, Reply, Token, intents};
+use discord_voice::{Track, Voice};
+
+fn play(voice: &Voice, context: &Context, interaction: &Interaction) -> Result<(), Error> {
+    // Joining takes a second or so, and Discord wants an answer before that.
+    context.rest.answer(interaction, &Reply::text("I'm coming."))?;
+    let guild_id = interaction.guild_id.ok_or(Error::Invalid("this is for servers"))?;
+    let state = context.cache.voice(guild_id, interaction.user.id);
+    let channel_id = state.and_then(|it| it.channel_id).ok_or(Error::Invalid("join a voice channel first"))?;
+    let call = voice.join(context, guild_id, channel_id)?;
+    let _ = call.play(Track::file("song.ogg")?)?;
+    Ok(())
+}
+
+fn run() -> Result<(), Error> {
+    let voice = Voice::new();
+    let client = Client::new(Token::from_env()?, intents::GUILDS | intents::GUILD_VOICE_STATES);
+    voice.attach(client).run(move |context, event| {
+        if let Event::Interaction(interaction) = event {
+            if let Err(error) = play(&voice, context, interaction) {
+                eprintln!("{error}");
+            }
+        }
+    })
+}
+
+fn main() {
+    if let Err(error) = run() {
+        eprintln!("{error}");
+    }
+}
+```
+
+`Voice::attach` lets the library hear what Discord says about voice. Without it, `Voice::join` can't work.
+
+## Files
+
+`Track::file` plays two kinds of files. It looks at what is in the file, so the name doesn't matter.
+
+- **Opus in Ogg,** with one or two channels. Discord takes sound that is packed with Opus, so the file goes out as it is. That sounds best and needs the least work.
+- **MP3,** with any usual rate and one or two channels. The library unpacks it, and packs it again for Discord with 128 kbit/s. That takes about a tenth of a processor core for each call.
+
+For other kinds, or to save the work, `ffmpeg` makes Opus from nearly anything:
+
+```sh
+ffmpeg -i song.wav -c:a libopus -ar 48000 -ac 2 -b:a 96k -frame_duration 20 song.ogg
+```
+
+| Function | Where the sound comes from |
+|---|---|
+| `Track::file` | A file, read while it plays, so a long one takes no memory |
+| `Track::bytes` | Memory |
+| `Track::read` | Anything else that can be read |
+| `Track::packets` | Packets of Opus from your own code |
+| `Track::samples` | Numbers from your own code, 48000 a second for each of the two channels |
+
+## Volume, and several sounds at once
+
+```rattle
+fn with_a_bell(call: &VoiceCall) -> Result<(), Error> {
+    // Music in the background, with a bell over it.
+    let _ = call.play(Track::file("song.ogg")?.volume(30))?;
+    let _ = call.play_over(Track::file("bell.ogg")?)?;
+    // Everything in this call, a bit louder.
+    call.set_volume(120);
+    Ok(())
+}
+```
+
+- **`Track::volume` is for one sound, and `VoiceCall::set_volume` for all in the call.** Both are in percent, from 0 to 200, and both count. The second one also works while something plays, and glides there so that nothing clicks.
+- **`VoiceCall::play_over` starts at once, over what plays.** Up to 16 sounds can play over another. If all of them together are too loud, all get quieter for that moment.
+- While a volume isn't 100, or while sounds play over each other, the library unpacks and packs Opus again. That loses a little quality, and takes about a tenth of a processor core for each call.
+
+## While it plays
+
+| Function | What it does |
+|---|---|
+| `VoiceCall::play` | Plays a track once those before it are over, and gives its number |
+| `VoiceCall::pause`, `VoiceCall::resume` | Hold the track, and go on |
+| `VoiceCall::skip` | Ends this track. The next one starts, and those from `play_over` go on |
+| `VoiceCall::stop` | Ends all tracks, and forgets those that wait |
+| `VoiceCall::playing`, `VoiceCall::waiting` | Which track plays, how far it is, and how many wait |
+| `VoiceCall::leave` | Ends the call |
+
+`voice.call(guild_id)` gives the call of a server again, so you don't have to keep it. `Voice::join` with another channel of the same server moves the bot, and the track goes on there.
+
+## When a track ends
+
+```rattle
+use discord_voice::{TrackEnd, Voice, VoiceEvent};
+
+fn new_voice() -> Voice {
+    Voice::new().on_event(|call, event| match event {
+        VoiceEvent::Ended { track, why } => {
+            if let TrackEnd::Failed(error) = why {
+                println!("Track {track} is broken: {error}");
+            }
+            // Nothing more to play, so the bot goes. The next track may have started already, and then it doesn't wait any
+            // more. So look at both, in this order.
+            if call.waiting() == 0 && call.playing().is_none() {
+                call.leave();
+            }
+        }
+        VoiceEvent::Over { why } => println!("The call in server {} is over: {why}", call.guild_id()),
+        _ => {}
+    })
+}
+```
+
+If the connection breaks, the library comes back by itself, and the track goes on. It also follows when somebody moves the bot. When somebody disconnects the bot, the call is over.
+
+## Encryption
+
+- **Nobody hears a track before they have its key.** A track waits for that, up to 5 seconds.
+- **The bot never sends sound that Discord could hear**, unless Discord itself runs the call without this encryption. Then `VoiceCall::is_encrypted` is `false`, and `VoiceEvent::Encryption` says when that changes.
+- **`VoiceCall::privacy_code`** has the 30 digits that Discord's apps show for the call. If they are the same there, nobody is in between. They change whenever somebody comes or goes.
+- `Client::tunnel` doesn't lead to voice servers. The bot always connects to those itself, with its own TLS.
+
+## The network
+
+Voice needs UDP to the internet, to ports that Discord chooses. No port has to be open from outside. If a firewall blocks it, `Voice::join` says after a while that the voice server doesn't answer over UDP.
+
+Each packet has 20 ms of sound in most files, so a machine that is busy all the time makes it stutter.

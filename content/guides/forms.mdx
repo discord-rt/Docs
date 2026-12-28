@@ -1,0 +1,49 @@
+---
+title: Forms
+description: A window with fields for text, choices, users, colors and files. Discord calls it a modal.
+---
+
+`ask` opens a form as the answer to a command or a click. `read` gets what the user sent.
+
+```rattle
+use discord_rt::{Choice, Error, Field, Interaction, Modal, Reply, Rest, Select, TextInput};
+
+fn ask(rest: &Rest, interaction: &Interaction) -> Result<(), Error> {
+    let teams = vec![Choice::new("red", "Red"), Choice::new("blue", "Blue").description("Needs players")];
+    let form = Modal::new("signup", "Sign up")
+        .text("We only use this for the tournament.")
+        .input(TextInput::line("name", "Your name").length(1, 50))
+        .field(Field::choose_one("team", "Team", teams))
+        .field(Field::select("Who comes with you?", Select::users("friends").between(0, 3)).optional())
+        .field(Field::files_of("photo", "A photo", &["image"]).optional());
+    rest.answer(interaction, &Reply::Modal(form))
+}
+
+fn read(interaction: &Interaction) {
+    let name = interaction.input("name").unwrap_or("");
+    let team = interaction.input("team").unwrap_or("");
+    let friends = interaction.field("friends").items().len();
+    println!("{name} joins {team} with {friends} friends and {} photos.", interaction.files("photo").len());
+}
+```
+
+## The fields
+
+| Field | What comes back |
+|---|---|
+| `TextInput` | `interaction.input(id)` |
+| `Field::choose_one` | `interaction.input(id)`, or `None` |
+| `Field::choose_many`, `Field::select` | `interaction.field(id).items()`, a list |
+| `Field::checkbox` | `interaction.field(id).as_bool()` |
+| `Field::color` | `interaction.field(id).as_u64()`, or `None` |
+| `Field::files`, `Field::files_of` | `interaction.files(id)` |
+
+Fields have to be filled in unless they are `optional()`. One that allows none with `between(0, ..)` has to be optional too, or Discord refuses the form.
+
+<Callout kind="warning">`Field::files_of` only looks at the names of files, so don't trust that a picture is one.</Callout>
+
+## More than five parts
+
+A form holds 1 to 5 parts, and each `text` counts as one. The library refuses more before it asks Discord.
+
+Discord doesn't open a form as the answer to another form. For more fields, answer with a button that opens the next one. `/survey` in [the test bot](https://github.com/discord-rt/discord.rt/blob/{{TAG}}/examples/bot/src/blocks.rt) does that.

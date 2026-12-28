@@ -1,0 +1,89 @@
+---
+title: Large bots
+description: Shards, and what a bot needs when it runs as more than one process or on more than one machine.
+---
+
+A shard is one connection, which gets the events of some of the servers. One process is enough for most bots: it asks Discord how many shards it should have, and starts them by itself, no faster than Discord allows. A small bot has one.
+
+The rest of this page is for bots that need several processes.
+
+<Callout>These parts run in the library's tests, with a pretend Discord and broken connections. None of it has run with a bot that is really large.</Callout>
+
+## Shards in several processes
+
+Each process says which shards it runs, and how many there are in all:
+
+<Tabs>
+<Tab title="One process">
+
+```rattle
+let client = client.shards(0..8, 16);
+```
+
+</Tab>
+<Tab title="The other one">
+
+```rattle
+let client = client.shards(8..16, 16);
+```
+
+</Tab>
+</Tabs>
+
+A server belongs to one shard, so each event comes to one process only. Direct messages come to shard 0. Interactions come with their server's shard, or to the [endpoint](/docs/http) if the bot has one.
+
+Changing the total number means a new start for all processes.
+
+## Limits that processes share
+
+Discord counts requests for the whole bot, and lets a shard connect only every 5 seconds. Processes that don't know of each other break these limits together. So one of them counts for all. It can be a small program of its own:
+
+```rattle
+fn main() {
+    if let Err(problem) = serve() {
+        eprintln!("{problem}");
+        std::process::exit(1);
+    }
+}
+
+fn serve() -> Result<(), discord_rt::Error> {
+    use discord_rt::*;
+
+    LimitServer::new("127.0.0.1:7070", Secret::from_env("LIMITS_KEY")?)?.run()
+}
+```
+
+All processes of the bot then ask it:
+
+```rattle
+let limits = SharedLimits::new("127.0.0.1:7070", Secret::from_env("LIMITS_KEY")?)?;
+let client = client.shards(0..8, 16).shared_limits(limits);
+```
+
+- The key is a long random text that you make up, such as with `openssl rand -hex 32`. It keeps other programs out.
+- **The connection isn't encrypted.** Use an address that only this machine or a private network can reach.
+- While the server is away, no request goes out, and each ends with `Error::Connection` after some tries. Open connections stay open, and answers to interactions go on.
+- It never gets the bot's token. One server is for one bot.
+
+A script that only uses `Rest` can take part too, with `Rest::shared_limits`.
+
+## A cache outside of the bot
+
+`Context::cache` is in the process's memory. `Client::outside_cache` keeps a copy elsewhere, for two reasons:
+
+- Members that don't fit into memory are found there, by `Cache::member` and `Context::permissions`.
+- Other programs can read it, such as a website for the bot.
+
+The library has no client for a database. You write three functions for yours, `save`, `remove` and `load`, as the example at `Store` shows. Each value is JSON as Discord sends it, and `Channel::from_json` and the others read it.
+
+| Key | Value |
+|---|---|
+| `guild/1` | The server, without its lists, emojis and stickers |
+| `guild/1/channel/2` | A channel or a thread, with `guild_id` |
+| `guild/1/role/3` | A role |
+| `guild/1/member/4` | A member. Without the intent `GUILD_MEMBERS`, only the bot itself |
+
+- One thread writes, in the background. If the store breaks, the bot says so, goes on, and tries again.
+- When a shard starts a new session, it removes the members of its servers there, since it may have missed changes. So a member there is never older than the session, and it is safe to check permissions with them.
+- While a process is off, its servers get old. A server that the bot leaves meanwhile stays until you remove it. Empty the store before the start, or let entries end after some days, if that matters.
+- Messages and presences never go there. Discord has rules for keeping what users write.

@@ -1,0 +1,57 @@
+---
+title: Events
+description: The client connects, and calls your function for each thing that happens on Discord until the bot stops.
+---
+
+```rattle
+let client = Client::new(Token::from_env()?, intents::GUILD_MESSAGES | intents::MESSAGE_CONTENT);
+client.run(|context, event| match event {
+    Event::Message(message) if message.content.as_str() == "!ping" => {
+        let _ = context.rest.reply(message, &NewMessage::text("Pong!"));
+    }
+    _ => {}
+})?;
+```
+
+A lost connection comes back by itself. `Client::run` only returns an error that trying again can't help, such as a wrong token.
+
+End each `match` on an event with `_ => {}`, since [new versions add variants](/docs/stability).
+
+## Intents
+
+Intents say which events Discord sends. Without the right one, an event never comes. Join them with `|`.
+
+`GUILD_MEMBERS`, `GUILD_PRESENCES` and `MESSAGE_CONTENT` also have to be turned on in the [developer portal](https://discord.com/developers/applications), on the page **Bot**. The reference has [all intents](/reference/discord_rt/intents-module).
+
+## Other bots
+
+Other bots write messages too. Check `message.is_from_bot()` before you answer, so that two bots don't answer each other forever.
+
+## Handlers run on several threads
+
+A slow event doesn't hold up others, but shared data needs a `Mutex`, and two events may be handled in another order than they came.
+
+| What | Threads | How to change it |
+|---|---|---|
+| Interactions | 16 | `client.interaction_workers(32)` |
+| All other events | 4 | `client.workers(8)` |
+
+If over 10000 events wait, the newest are lost. The terminal says so, and your function gets an `Event::Lost`. That many messages take some 100 MB of memory, and `client.queued_events(2000)` changes the limit.
+
+<Callout kind="warning">**A panic ends the whole bot**, since Rattle can't catch one. Handle errors with `match` or `?`, and not with `unwrap`. [Hosting](/docs/hosting) shows how a server starts the bot again after that.</Callout>
+
+## What it was before
+
+`context.old_message()` gives a message as it was before it was edited or deleted, if [the cache](/docs/cache) had it. Members, roles, channels, servers and voice states have the same:
+
+```rattle
+if let (Event::MemberChanged { member, .. }, Some(old)) = (event, context.old_member()) {
+    if member.nick != old.nick {
+        println!("{:?} is now {:?}", old.nick, member.nick);
+    }
+}
+```
+
+## Events that the library doesn't know
+
+Discord adds events all the time. One without a type of its own comes as `Event::Other`, with all its data.

@@ -1,0 +1,129 @@
+---
+title: Your first bot
+description: From nothing to a bot that answers /ping, in a folder of its own.
+---
+
+The library is a dependency of your project, as with Cargo in Rust: you name it in a file, and the build downloads it from GitHub.
+
+You need:
+
+- A Mac, or x86-64 Linux.
+- [Docker](https://docs.docker.com/get-started/get-docker/), and it has to be running. The compiler and the bot both run in it.
+- Git, and a Discord account.
+
+<Steps>
+<Step>
+
+## Install the compiler
+
+You do this once on each computer, like `rustup` for Rust:
+
+```sh
+git clone --depth 1 --branch {{TAG}} https://github.com/discord-rt/discord.rt.git
+discord.rt/toolchain/install.sh
+```
+
+It says `The compiler is ready` at the end. The compiler is in Docker now, in the volume `rattle-toolchain` and the image `discord-rt-toolchain`, so keep those two.
+
+Anthropic publishes no finished compiler, so this is a copy that somebody else built. The script only installs it if its hash is the one in [versions.env](https://github.com/discord-rt/discord.rt/blob/{{TAG}}/toolchain/versions.env).
+
+</Step>
+<Step>
+
+## Make the bot at Discord
+
+1. Open the [developer portal](https://discord.com/developers/applications) and press **New Application**.
+2. On the page **Bot**, press **Reset Token** and copy the token.
+3. On the page **OAuth2**, under **URL Generator**, tick `bot` and `applications.commands`.
+4. Open the link that it makes, and add the bot to your server.
+
+<Callout kind="warning">Whoever has the token controls the bot, so show it to nobody. If it gets out, reset it on the same page.</Callout>
+
+</Step>
+<Step>
+
+## Make the project
+
+The script writes a project with a bot and a test in it:
+
+```sh
+discord.rt/toolchain/new_bot.sh my_bot
+cd my_bot
+```
+
+The name can have small letters, numbers and `_`. This is what you get:
+
+<Files tree={`
+MODULE.bazel      What the bot needs, like Cargo.toml
+BUILD.bazel       How to build it
+bot.sh            Builds, tests and starts the bot
+.env              Your token. Git ignores it
+src/main.rt       Reads the token and starts the bot
+src/lib.rt        The commands
+src/tests.rt      A first test
+`} />
+
+You don't need the folder `discord.rt` any more, and can delete it.
+
+If you'd rather write each file yourself, [the library's tutorial](https://github.com/discord-rt/discord.rt/blob/{{TAG}}/docs/SETUP.md#3-make-the-project) has all of them.
+
+</Step>
+<Step>
+
+## Start it
+
+Put your token in `.env`, with no quotes and no spaces:
+
+```ini title=".env"
+DISCORD_TOKEN=your-token
+```
+
+Then run the test, which needs no token, and start the bot:
+
+```sh
+./bot.sh test
+./bot.sh run
+```
+
+The first build takes some minutes, since it compiles the library and Rattle's own library too. After that, a change takes some seconds. Type `/ping` in Discord to try the bot, and press Ctrl-C to stop it.
+
+<Chat>
+  <Message to="/ping">Pong!</Message>
+</Chat>
+
+</Step>
+<Step>
+
+## Add a command
+
+Your bot has `/ping` and `/greet` already. Each `.add(...)` in `framework()` is a command. For a new one, write it at the start of that function:
+
+```rattle title="src/lib.rt"
+let sides = CommandOption::new(OptionKind::Integer, "sides", "How many sides it has").between(2, 100);
+let roll = Action::new(Command::slash("roll", "Rolls a die").option(sides), |call| {
+    let sides: u64 = call.get::<Option<u64>>("sides")?.unwrap_or(6);
+    call.say(format!("I would roll a die with {sides} sides here.").as_str())
+});
+```
+
+Then put `.add(roll)` after the others. Stop the bot, and start it again to see the command.
+
+<Chat>
+  <Message to="/roll">I would roll a die with 6 sides here.</Message>
+</Chat>
+
+</Step>
+</Steps>
+
+## If something goes wrong
+
+| What you see | What to do |
+|---|---|
+| `Docker isn't running` | Start Docker, and try again |
+| `Run toolchain/install.sh of discord.rt first` | Install the compiler, as in step 1 |
+| `Put your bot's token in .env first`, or `DISCORD_TOKEN isn't set, or is no token` | Look at `.env`: no quotes, no spaces, and the whole token |
+| The bot runs, but its commands don't show up | Restart Discord with Ctrl-R, or Cmd-R on a Mac. If that doesn't help, open the link from step 2 again, with `applications.commands` ticked |
+
+## Moving to a newer version
+
+Change the `tag` in `MODULE.bazel`, and build again. [The changelog](/docs/changelog) says what is new. If it names a new compiler, do step 1 again with that tag.

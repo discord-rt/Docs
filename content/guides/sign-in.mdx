@@ -1,0 +1,68 @@
+---
+title: Sign-in and linked roles
+description: Users show who they are, and servers can give roles by what an account elsewhere says.
+---
+
+Both need [an endpoint](/docs/http) that browsers can reach.
+
+## Signing in with Discord
+
+`Login` lets a user show who they are, and allow the bot more than its own token can do.
+
+```rattle
+use std::sync::Arc;
+
+let secret = Secret::from_env("DISCORD_CLIENT_SECRET")?;
+let login = Arc::new(Login::new(application_id, secret, "https://bot.example.com/done", &["identify", "guilds"])?);
+let second = login.clone();
+let endpoint = Endpoint::new("127.0.0.1:8080")?
+    .page("/login", move |_, _| login.start().unwrap_or(Page::text("That didn't work.").status(500)))
+    .page("/done", move |context, visit| {
+        let token = match second.finish(&context.rest, visit) {
+            Ok(token) => token,
+            Err(error) => return Page::text(error.to_string().as_str()).status(400),
+        };
+        match context.rest.for_user(&token).me() {
+            Ok(user) => Page::html(format!("<h1>Hello {}</h1>", escape_html(user.username.as_str())).as_str()),
+            Err(_) => Page::text("Discord didn't say who you are.").status(502),
+        }
+    });
+```
+
+The portal's page "OAuth2" has the secret, and there `https://bot.example.com/done` has to be under "Redirects", written just like in the code. Keep the secret like the token, outside of the code.
+
+### What it checks
+
+- **State.** `Login::start` leaves a random text in a cookie, and sends the same text through Discord. `Login::finish` refuses an answer if they differ, so nobody can make somebody else's browser sign in with a foreign account.
+- **PKCE.** The cookie has a second random text, and Discord only gets its hash. A code that somebody steals on its way is useless without it. Discord doesn't allow this with the scope `role_connections.write`, so the library leaves it out there.
+
+### The user's token
+
+It works for a week. `UserToken::has_ended` says when it is time for `Login::refresh`, and `to_json` and `from_json` let you keep it. Whoever reads that file can act for the user, within what they allowed. When they take it back, Discord sends `Event::AppDeauthorized`.
+
+The bot has no memory of who is signed in at its website. For more than a page or two, a real web framework is the better choice. `Visit::new` lets `Login` work there too.
+
+## Linked roles
+
+A server can have roles that members get by themselves, when an account somewhere else has certain values. The bot tells Discord these values.
+
+Once, say which there are. That needs the bot's token only, and there can be five:
+
+```rattle
+rest.set_role_connections(application_id, &[
+    types::NewRoleConnection::new(types::RoleConnectionKind::IntegerGreaterThanEqual, "wins", "Wins", "Games won at least"),
+    types::NewRoleConnection::new(types::RoleConnectionKind::BooleanEqual, "verified", "Verified", "Has a checked account"),
+])?;
+```
+
+Then, for each user who signs in with the scopes `identify` and `role_connections.write`:
+
+```rattle
+fn link(context: &Context, login: &Login, visit: &Visit, application_id: u64) -> Result<(), Error> {
+    let token = login.finish(&context.rest, visit)?;
+    let account = LinkedAccount::new("Chess club", "ann").number("wins", 12).flag("verified", true);
+    context.rest.for_user(&token).set_linked_account(application_id, &account)
+}
+```
+
+On the page "General Information", write the address of your first page, such as `https://bot.example.com/login`, into "Linked Roles Verification URL". Servers can then choose the bot under the role's "Links". To change the values later, keep the user's token.

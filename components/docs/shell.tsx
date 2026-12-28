@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { SiteHeader } from "../site-header";
 import { HtmlActions } from "./html-actions";
+import { ReleaseTags } from "./release-tag";
 import { NavList } from "./sidebar";
 
 export function Shell({ children }: { children: ReactNode }) {
@@ -12,6 +13,7 @@ export function Shell({ children }: { children: ReactNode }) {
           <NavList />
         </nav>
         <HtmlActions>{children}</HtmlActions>
+        <ReleaseTags />
       </div>
     </>
   );

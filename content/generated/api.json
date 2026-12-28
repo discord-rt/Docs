@@ -1,5 +1,5 @@
 {
- "version": "2.1.1",
+ "version": "2.1.2",
  "topics": [
   {
    "id": "client",
@@ -3964,7 +3964,7 @@
     {
      "name": "AGENT",
      "kind": "const",
-     "code": "pub const AGENT: &str = \"DiscordBot (https://github.com/24-ghost-the-killer/discord.rt, 2.1.1)\";",
+     "code": "pub const AGENT: &str = \"DiscordBot (https://github.com/discord-rt/discord.rt, 2.1.2)\";",
      "comment": "How the library calls itself in its requests.",
      "source": "library/discord_rt/src/rest.rt#L34",
      "file": "rest"

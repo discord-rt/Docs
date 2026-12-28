@@ -16,6 +16,7 @@ export function readGuide(slug: string): Guide {
     title: data.title,
     description: data.description,
     source: data.source,
+    // lib/highlight.ts replaces {{NEWEST}}, which is for commands.
     body: content.replaceAll("{{TAG}}", TAG),
     format: isWritten ? "mdx" : "md",
   };

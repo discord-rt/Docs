@@ -1,19 +1,16 @@
 // Checks what a build can't: that every Rattle example is one that the library's own tests compile, and that every
 // link of the site leads somewhere. The second needs `pnpm build` first.
-import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { join } from "node:path";
 import { BASE_PATH, TAG } from "../lib/site.ts";
+import { library, root } from "./library.ts";
 
-const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const library = resolve(root, process.env.LIBRARY ?? "../discord.rt");
 const problems: string[] = [];
 
 // ---- Examples
 
 const flat = (text: string) => text.replace(/\s+/g, " ").trim();
-const git = (...args: string[]) => execFileSync("git", ["-C", library, ...args], { encoding: "utf8", maxBuffer: 1 << 28 });
+const git = library(TAG);
 const sources = git("ls-tree", "-r", "--name-only", TAG, "README.md", "docs", "examples", "toolchain/template")
   .trim()
   .split("\n")

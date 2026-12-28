@@ -2,7 +2,7 @@ import "server-only";
 import { type HighlighterGeneric, type LanguageRegistration, type ThemeRegistration, createHighlighter } from "shiki";
 import { typeHref } from "./api";
 import grammar from "./rattle.tmLanguage.json";
-import { BASE_PATH } from "./site";
+import { BASE_PATH, TAG } from "./site";
 
 /** The colors of the logo. The site is dark only, so there is one theme. */
 const theme: ThemeRegistration = {
@@ -83,7 +83,9 @@ const copy =
 export async function highlight(code: string, lang = "", { title, self }: { title?: string; self?: string } = {}): Promise<string> {
   const shiki = await getHighlighter();
   const known = languages[lang] ?? "text";
-  const lines = shiki.codeToTokensBase(code.replace(/\n$/, ""), { lang: known, theme: "aubergine" }).map((tokens) => {
+  // A plain version gets the right colors. It becomes the element from components/docs/release-tag.tsx afterwards.
+  const isInstall = code.includes("{{NEWEST}}");
+  const lines = shiki.codeToTokensBase(code.replace(/\n$/, "").replaceAll("{{NEWEST}}", TAG), { lang: known, theme: "aubergine" }).map((tokens) => {
     const links = known === "rattle" ? linksOf(tokens.map((it) => it.content).join(""), self) : new Map();
     let html = "";
     let open = "";
@@ -104,7 +106,8 @@ export async function highlight(code: string, lang = "", { title, self }: { titl
       html += escape(content.slice(done));
       at += content.length;
     }
-    return html + (open && "</i>");
+    html += open && "</i>";
+    return isInstall ? html.replaceAll(TAG, `<release-tag>${TAG}</release-tag>`) : html;
   });
   const caption = title ? `<figcaption>${escape(title)}</figcaption>` : "";
   return `<figure class="code">${caption}<pre tabindex="0" data-lang="${escape(lang)}">${lines.join("\n")}</pre>${copy}</figure>`;

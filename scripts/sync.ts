@@ -1,22 +1,24 @@
-// Reads the library at the release named in lib/site.ts, and writes content/generated:
-// the API reference as JSON, and the few documents that are shown as they are.
-//
-//   pnpm sync                        uses the repository in ../discord.rt
-//   LIBRARY=/some/path pnpm sync     uses another clone
-import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+// Finds the library's newest release on GitHub, and writes content/generated from it: the version, the API reference
+// as JSON, and the few documents that are shown as they are. `pnpm build` starts with this.
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { resolve } from "node:path";
+import GithubSlugger from "github-slugger";
 import type { Api, Item, Member, Topic } from "../lib/api-types.ts";
-import { REPOSITORY, TAG, VERSION } from "../lib/site.ts";
+import { REPOSITORY, TAG as LAST } from "../lib/site.ts";
+import { library, newestTag, root } from "./library.ts";
 
-const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const library = resolve(root, process.env.LIBRARY ?? "../discord.rt");
 const out = resolve(root, "content/generated");
-if (!existsSync(library)) throw new Error(`There is no library in ${library}. Clone ${REPOSITORY} there, or set LIBRARY.`);
 
-const git = (...args: string[]) =>
-  execFileSync("git", ["-C", library, ...args], { encoding: "utf8", maxBuffer: 1 << 28 });
+let TAG: string;
+let git: ReturnType<typeof library>;
+try {
+  TAG = await newestTag();
+  git = library(TAG);
+} catch (problem) {
+  // The files of the last sync are in the repository, so the site can be built without GitHub.
+  console.warn(`Can't get the newest release, so the docs stay at ${LAST}. ${problem}`);
+  process.exit(0);
+}
 const show = (path: string) => git("show", `${TAG}:${path}`);
 
 const topics: Topic[] = [
@@ -218,8 +220,10 @@ for (const it of wanted) {
 }
 
 mkdirSync(out, { recursive: true });
-const api: Api = { version: VERSION, topics, items: wanted };
+const api: Api = { version: TAG.slice(1), topics, items: wanted };
 writeFileSync(`${out}/api.json`, JSON.stringify(api, null, 1) + "\n");
+
+writeFileSync(`${out}/release.json`, JSON.stringify({ version: api.version }) + "\n");
 
 // The sidebar of the reference. It is a file of its own, so that not every page has to bring the whole list.
 const sidebar = topics.map(({ title, id }) => ({
@@ -269,6 +273,15 @@ const titles: Record<string, string> = {
   "docs/VOICE.md": "Voice",
 };
 
+/** `#place`, unless it is a heading of the library's document that the guide on this site doesn't have. */
+function placeIn(page: string, place: string): string {
+  const guide = resolve(root, `content/guides/${page.split("/").at(-1)}.mdx`);
+  if (!place || !existsSync(guide)) return place;
+  const slugger = new GithubSlugger();
+  const headings = [...readFileSync(guide, "utf8").matchAll(/^#{2,6} (.+)$/gm)].map((it) => `#${slugger.slug(it[1].replaceAll("`", ""))}`);
+  return headings.includes(place) ? place : "";
+}
+
 function document(path: string, name: string, title: string, description: string) {
   const folder = path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "";
   const text = show(path)
@@ -276,7 +289,7 @@ function document(path: string, name: string, title: string, description: string
     .replace(/\[([^\]]*)\]\((?!https?:|#)([^)#]*)(#[^)]*)?\)/g, (_, label: string, target: string, place = "") => {
       const full = resolve("/", folder, target).slice(1);
       const name = /^[\w/]+\.md$/.test(label) ? (titles[full] ?? label) : label;
-      return `[${name}](${pages[full] ? pages[full] + place : `${REPOSITORY}/blob/${TAG}/${full}${place}`})`;
+      return `[${name}](${pages[full] ? pages[full] + placeIn(pages[full], place) : `${REPOSITORY}/blob/${TAG}/${full}${place}`})`;
     })
     .replaceAll("https://github.com/24-ghost-the-killer/discord.rt", REPOSITORY);
   const head = [`title: ${title}`, `description: ${description}`, `source: ${path}`].join("\n");

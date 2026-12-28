@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "node scripts/sync.ts && next build",
     "preview": "python3 -m http.server 4173 --directory out",
     "typecheck": "next typegen && tsc --noEmit",
     "sync": "node scripts/sync.ts",

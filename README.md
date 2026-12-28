@@ -9,7 +9,7 @@ It is made with Next.js, React, TypeScript and Tailwind CSS. The build writes pl
 ```sh
 pnpm install
 pnpm dev        # http://localhost:3000
-pnpm build      # writes the site to out/
+pnpm build      # gets the newest release, and writes the site to out/
 pnpm check      # after a build: examples and links
 ```
 
@@ -25,9 +25,13 @@ A new guide is a file in `content/guides` and a line in `lib/navigation.ts`. The
 
 ## A new version of the library
 
-1. Change `VERSION` in `lib/site.ts`.
-2. Run `pnpm sync`. It reads the tag of that version from a clone in `../discord.rt`, or from the one in `LIBRARY`.
-3. Run `pnpm build` and `pnpm check`. The check names each example in the guides that the library doesn't have in its own docs or example bots any more. The library's tests compile those, so an example that is there works.
+Each build finds the newest release on GitHub by itself, and makes the reference, the changelog and the version in the header from it. So after a release, only build the site again: on Vercel, press **Redeploy** or push something. The install commands in the guides don't even need that, since the browser asks GitHub for the newest release.
+
+A tag alone is not enough: it has to be published as a release, and not as a pre-release. If GitHub can't be reached, the build uses the files that are in `content/generated`.
+
+`pnpm check` names each example in the guides that the library doesn't have in its own docs or example bots any more. The library's tests compile those, so an example that is there works. Run it after a release that changes much.
+
+In a code block of a guide, `{{NEWEST}}` is the newest release. Elsewhere, `{{TAG}}` is the release that the site was built from.
 
 ## Put it online
 

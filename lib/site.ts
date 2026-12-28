@@ -1,5 +1,7 @@
-/** The release these docs describe. After changing it, run `pnpm sync` and `pnpm check`. */
-export const VERSION = "2.1.1";
+import release from "../content/generated/release.json" with { type: "json" };
+
+/** The release these docs describe. `pnpm sync` finds the newest one, and each build runs it. */
+export const VERSION = release.version;
 export const TAG = `v${VERSION}`;
 export const REPOSITORY = "https://github.com/discord-rt/discord.rt";
 export const DOCS_TITLE = "discord.rt";

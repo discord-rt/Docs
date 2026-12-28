@@ -7,9 +7,13 @@ The library is a dependency of your project, as with Cargo in Rust: you name it 
 
 You need:
 
-- A Mac, or x86-64 Linux.
+- A Mac, x86-64 Linux, or Windows 10 or 11.
 - [Docker](https://docs.docker.com/get-started/get-docker/), and it has to be running. The compiler and the bot both run in it.
 - Git, and a Discord account.
+
+<Callout>
+**Windows support is new,** and has only been tested with Wine so far, not on a real Windows. Please [open an issue](https://github.com/discord-rt/discord.rt/issues) if something doesn't work.
+</Callout>
 
 <Steps>
 <Step>
@@ -18,10 +22,26 @@ You need:
 
 You do this once on each computer, like `rustup` for Rust:
 
+<Tabs>
+<Tab title="Mac or Linux">
+
 ```sh
 git clone --depth 1 --branch {{TAG}} https://github.com/discord-rt/discord.rt.git
 discord.rt/toolchain/install.sh
 ```
+
+</Tab>
+<Tab title="Windows">
+
+Start Docker Desktop, and write this in PowerShell or the command prompt:
+
+```bat
+git clone --depth 1 https://github.com/discord-rt/discord.rt.git
+discord.rt\toolchain\install.bat
+```
+
+</Tab>
+</Tabs>
 
 It says `The compiler is ready` at the end. The compiler is in Docker now, in the volume `rattle-toolchain` and the image `discord-rt-toolchain`, so keep those two.
 
@@ -46,10 +66,26 @@ Anthropic publishes no finished compiler, so this is a copy that somebody else b
 
 The script writes a project with a bot and a test in it:
 
+<Tabs>
+<Tab title="Mac or Linux">
+
 ```sh
 discord.rt/toolchain/new_bot.sh my_bot
 cd my_bot
 ```
+
+</Tab>
+<Tab title="Windows">
+
+```bat
+discord.rt\toolchain\new_bot.bat my_bot
+cd my_bot
+```
+
+On Windows, the project has `bot.bat` in place of `bot.sh`. It does the same.
+
+</Tab>
+</Tabs>
 
 The name can have small letters, numbers and `_`. This is what you get:
 
@@ -80,10 +116,24 @@ DISCORD_TOKEN=your-token
 
 Then run the test, which needs no token, and start the bot:
 
+<Tabs>
+<Tab title="Mac or Linux">
+
 ```sh
 ./bot.sh test
 ./bot.sh run
 ```
+
+</Tab>
+<Tab title="Windows">
+
+```bat
+.\bot.bat test
+.\bot.bat run
+```
+
+</Tab>
+</Tabs>
 
 The first build takes some minutes, since it compiles the library and Rattle's own library too. After that, a change takes some seconds. Type `/ping` in Discord to try the bot, and press Ctrl-C to stop it.
 
@@ -120,7 +170,8 @@ Then put `.add(roll)` after the others. Stop the bot, and start it again to see 
 | What you see | What to do |
 |---|---|
 | `Docker isn't running` | Start Docker, and try again |
-| `Run toolchain/install.sh of discord.rt first` | Install the compiler, as in step 1 |
+| `Run toolchain/install.sh of discord.rt first`, or the same with `install.bat` | Install the compiler, as in step 1 |
+| `Docker is set to Windows containers` | Right-click Docker's icon, and choose **Switch to Linux containers** |
 | `Put your bot's token in .env first`, or `DISCORD_TOKEN isn't set, or is no token` | Look at `.env`: no quotes, no spaces, and the whole token |
 | The bot runs, but its commands don't show up | Restart Discord with Ctrl-R, or Cmd-R on a Mac. If that doesn't help, open the link from step 2 again, with `applications.commands` ticked |
 

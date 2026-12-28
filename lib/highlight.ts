@@ -31,6 +31,7 @@ function getHighlighter() {
     langs: [
       { ...(grammar as unknown as LanguageRegistration), name: "rattle" },
       "bash",
+      "bat",
       "docker",
       "ini",
       "python",
@@ -39,7 +40,7 @@ function getHighlighter() {
   return highlighter;
 }
 
-const languages: Record<string, string> = { sh: "bash", bash: "bash", dockerfile: "docker", ini: "ini", python: "python", rattle: "rattle" };
+const languages: Record<string, string> = { sh: "bash", bash: "bash", bat: "bat", dockerfile: "docker", ini: "ini", python: "python", rattle: "rattle" };
 
 const escape = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 

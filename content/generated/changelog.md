@@ -6,6 +6,24 @@ source: CHANGELOG.md
 
 [Stability](/docs/stability) says what can change between versions.
 
+## 2.2.0, 28 December 2026
+
+Every endpoint of Discord has a function. Bots that work with 2.1 need no change.
+
+### Added
+
+- **Functions for the last 44 endpoints,** so that all 250 have one.
+- **Lobbies and players,** for games with the Social SDK: `create_lobby`, `join_lobby`, `send_lobby_message`, `provisional_token`, `UserToken::for_player` and more.
+- **Commands:** `edit_command` changes one by its id, also its name.
+- **Users who signed in:** `authorization`, `openid_user`, `my_entitlements`, `add_group_member` and `remove_group_member`.
+- **Invites for certain users:** `invite_targets` and `set_invite_targets`, for long lists.
+- **Webhooks** that take what GitHub and Slack send: `run_github_webhook` and `run_slack_webhook`.
+- **The rest:** `widget`, `widget_picture`, `activity_instance`, `upload_activity_file`, `application_by_id`, `update_application_by_id`, `oauth2_application`, `sign_in_keys`, `gateway`, `bot_gateway`, and `old_pins`, `old_pin` and `old_unpin`.
+
+### Fixed
+
+- `docs/PARITY.md` said that 213 endpoints had a function, but it was 206. `codegen` now checks that each function exists.
+
 ## 2.1.2, 28 December 2026
 
 The library works as in 2.1.1. New is that bots can be made on Windows.
@@ -17,9 +35,9 @@ The library works as in 2.1.1. New is that bots can be made on Windows.
 The library works as in 2.1.0. New are a tutorial and a skill.
 
 - **[Your first bot](/docs/first-bot)** sets up a first bot step by step, in a project of its own.
-- **[A skill for Claude Code](https://github.com/discord-rt/discord.rt/blob/v2.1.2/plugins/discord-bot/README.md)** that asks what a bot should do, and then plans, builds and tests it.
+- **[A skill for Claude Code](https://github.com/discord-rt/discord.rt/blob/v2.2.0/plugins/discord-bot/README.md)** that asks what a bot should do, and then plans, builds and tests it.
 - `docs/VOICE.md` had an example that could leave a call although a sound was waiting, and that stayed after a broken file.
-- The library's files are sorted into folders by topic, and [docs/STRUCTURE.md](https://github.com/discord-rt/discord.rt/blob/v2.1.2/docs/STRUCTURE.md) is the map. No public name changed, so bots don't notice.
+- The library's files are sorted into folders by topic, and [docs/STRUCTURE.md](https://github.com/discord-rt/discord.rt/blob/v2.2.0/docs/STRUCTURE.md) is the map. No public name changed, so bots don't notice.
 
 ## 2.1.0, 27 December 2026
 
@@ -78,7 +96,7 @@ Voice, all in Rattle. A bot for 1.x compiles without a change. **Voice has only 
 - **`discord_mock`, a pretend Discord** for testing bots without a token. [Testing](/docs/testing) shows how.
 - **`toolchain/new_bot.sh`** makes a project for a new bot, with a test and a script that builds and starts it.
 - **`toolchain/website.sh`** makes a website of the documents and all public types.
-- [docs/UPGRADING_RATTLE.md](https://github.com/discord-rt/discord.rt/blob/v2.1.2/docs/UPGRADING_RATTLE.md).
+- [docs/UPGRADING_RATTLE.md](https://github.com/discord-rt/discord.rt/blob/v2.2.0/docs/UPGRADING_RATTLE.md).
 - **More tests:** 3,342 cases of Wycheproof for the encryption, and random and broken data for JSON, HTTP, WebSocket and TLS.
 
 ### Left out
@@ -200,7 +218,7 @@ Voice, all in Rattle. A bot for 1.x compiles without a change. **Voice has only 
 - `Value::to_log`, which is `to_json` with the secrets hidden.
 - [Hosting](/docs/hosting) shows how to restart a bot after a crash, with systemd and Docker.
 - [What is covered](/docs/coverage) compares the library with everything that Discord offers.
-- [SECURITY.md](https://github.com/discord-rt/discord.rt/blob/v2.1.2/SECURITY.md) and [CONTRIBUTING.md](https://github.com/discord-rt/discord.rt/blob/v2.1.2/CONTRIBUTING.md).
+- [SECURITY.md](https://github.com/discord-rt/discord.rt/blob/v2.2.0/SECURITY.md) and [CONTRIBUTING.md](https://github.com/discord-rt/discord.rt/blob/v2.2.0/CONTRIBUTING.md).
 - A warning in the terminal if an interaction waited over 2 seconds for a worker.
 - The guide says how to use the library from a project of its own, and `tests/outside` is one.
 - GitHub runs the tests on each push and pull request, and the proofs once a week.

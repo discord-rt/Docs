@@ -4,34 +4,28 @@ description: How the library compares with Discord's API and with discord.js.
 source: docs/PARITY.md
 ---
 
-This compares version 2.1.0 with what Discord offers a bot. It was checked on 27 December 2026 against:
+This compares the library with what Discord offers a bot. The endpoints were checked on 28 December 2026, and the rest on 27 December, against:
 
 - Discord's [OpenAPI file](https://github.com/discord/discord-api-spec), which has the same 250 endpoints as our copy
 - Discord's [list of Gateway events](https://discord.com/developers/docs/events/gateway-events)
 - [discord.js](https://discord.js.org) 14.29.0
 
-**Nothing is out of reach.** `rest.call` takes any endpoint, `Event::Other` brings any event, and `raw` has every field. This page is about what has a function or a type of its own.
+**Nothing is out of reach.** `rest.call` takes any new endpoint that uses JSON, `Event::Other` brings any event, and `raw` has every field. This page is about what has a function or a type of its own.
 
 ## Endpoints
 
-| How many | What |
+**All 250 have a function.** Of these, 184 are written by `codegen`, and 66 by hand. `codegen` stops if one has none.
+
+Some need more than the bot's token:
+
+| What | It needs |
 |---|---|
-| 213 | Have a function |
-| 37 | Are left out |
+| Joining, leaving and linking a lobby, and its messages | `rest.for_user`, with a player's token |
+| `authorization`, `openid_user`, `my_entitlements`, `set_command_permissions` | `rest.for_user`, with the token of a user who signed in |
+| `add_group_member` and `remove_group_member` | The same, since bots can't be in group messages |
+| `provisional_token` and `unmerge_account` | The secret of the application, if it has one |
 
-**Left out:**
-
-| How many | What | Why |
-|---|---|---|
-| 20 | Lobbies, the Social SDK and accounts from games | For games, not for bots |
-| 2 | Adding users to a group message, and removing them | They need that user's own sign-in, and bots can't be in group messages. `rest.for_user(token).call` reaches them |
-| 3 | The old endpoints for pins | Discord replaced them, and the library has the new ones |
-| 2 | Webhooks in the format of GitHub and Slack | For those programs. `run_webhook` does the same |
-| 2 | The widget of a server | For websites |
-| 2 | Invites for certain users, as a CSV file | `add_invite_targets` takes a list |
-| 2 | Reading and changing the application by its id | The same as `application` and `update_application` |
-| 2 | The address of the gateway | The client asks for it by itself |
-| 2 | Activities | A bot doesn't run one. `Reply::LaunchActivity` starts it |
+Those for lobbies, players and activities were only tested with a pretend Discord, and not in a real game.
 
 ## Events
 

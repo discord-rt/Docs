@@ -29,7 +29,7 @@ Each build finds the newest release on GitHub by itself, and makes the reference
 
 A tag alone is not enough: it has to be published as a release, and not as a pre-release. If GitHub can't be reached, the build uses the files that are in `content/generated`.
 
-`pnpm check` names each example in the guides that the library doesn't have in its own docs or example bots any more. The library's tests compile those, so an example that is there works. Run it after a release that changes much.
+`pnpm check` names each example in the guides that the library doesn't have in its own docs, comments or example bots any more. The library's tests compile those, so an example that is there works. Run it after a release that changes much.
 
 In a code block of a guide, `{{NEWEST}}` is the newest release. Elsewhere, `{{TAG}}` is the release that the site was built from.
 

@@ -62,6 +62,7 @@ export const groups: Group[] = [
     pages: [
       { slug: "http", title: "Interactions over HTTP", about: "Commands without a gateway connection" },
       { slug: "sign-in", title: "Sign-in and linked roles", about: "Letting users sign in with Discord" },
+      { slug: "games", title: "Games and lobbies", about: "Players, lobbies and activities" },
     ],
   },
   {

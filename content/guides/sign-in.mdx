@@ -40,6 +40,24 @@ The portal's page "OAuth2" has the secret, and there `https://bot.example.com/do
 
 It works for a week. `UserToken::has_ended` says when it is time for `Login::refresh`, and `to_json` and `from_json` let you keep it. Whoever reads that file can act for the user, within what they allowed. When they take it back, Discord sends `Event::AppDeauthorized`.
 
+### What it can ask
+
+These need `Rest::for_user` with the user's token, and some need a scope that you ask for in `Login::new`:
+
+| Function | What it gives | Scope |
+|---|---|---|
+| `authorization` | What the user allowed, and until when | |
+| `openid_user` | The user, in the format of OpenID | `openid` |
+| `my_entitlements` | What the user has bought from the bot | `applications.entitlements` |
+| `set_command_permissions` | Changes who may use a command in a server | `applications.commands.permissions.update` |
+| `add_group_member` | Adds somebody to a group message of the user | `gdm.join`, from the one who is added |
+
+`Rest::sign_in_keys` has the public keys for checking the `id_token` of a sign-in with OpenID.
+
+Players of a game can have a token without an account at Discord. [Games and lobbies](/docs/games) shows how.
+
+### Remembering who is signed in
+
 The bot has no memory of who is signed in at its website. For more than a page or two, a real web framework is the better choice. `Visit::new` lets `Login` work there too.
 
 ## Linked roles

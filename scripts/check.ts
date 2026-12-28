@@ -16,6 +16,9 @@ const sources = git("ls-tree", "-r", "--name-only", TAG, "README.md", "docs", "e
   .split("\n")
   .filter((it) => /\.(md|rt)$/.test(it));
 const known = sources.map((it) => flat(git("show", `${TAG}:${it}`)));
+// The library's tests also compile the examples in its comments.
+for (const example of git("grep", "-hE", "^ *//[/!]", TAG, "--", "library/*.rt").split(/^ *\/\/[/!] ```rattle.*$/m).slice(1))
+  known.push(flat(example.split(/^ *\/\/[/!] ```/m)[0].replace(/^ *\/\/[/!] ?/gm, "")));
 
 let examples = 0;
 const guides = join(root, "content/guides");

@@ -15,6 +15,17 @@ let echo = Command::slash("echo", "Repeats a text")
 rest.set_commands(rest.me()?.id, Some(guild_id), &[echo])?;
 ```
 
+### Change one
+
+`Rest::edit_command` changes a single command by its id, and can also give it another name. `Rest::add_command` would make a second one then.
+
+```rattle
+let command = Command::slash("roll", "Rolls a die");
+rest.edit_command(interaction.application_id, None, command_id, &command)?;
+```
+
+`None` is for a command of all servers. For one of a single server, give the server's id. The kind of a command can't change.
+
 ## Answer them
 
 A command comes as `Event::Interaction`, and has to be answered within 3 seconds:

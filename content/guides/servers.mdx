@@ -3,7 +3,7 @@ title: Managing servers
 description: Channels, members, webhooks and the rest of Discord's API, all with the same few patterns.
 ---
 
-Discord's API has some 250 endpoints. Those that bots use most have functions written by hand, and 155 more are made from Discord's own description of its API. All of them are on [`Rest`](/reference/discord_rt/Rest).
+Discord's API has 250 endpoints, and each has a function. Those that bots use most are written by hand, and 184 are made from Discord's own description of its API. All of them are on [`Rest`](/reference/discord_rt/Rest).
 
 ## Settings
 
@@ -52,6 +52,35 @@ if let Some(token) = &webhook.token {
 }
 ```
 
+Some programs only know the format of Slack. A webhook takes that too:
+
+```rattle
+let message = Value::object().with("text", Value::from_text("It works again."));
+rest.run_slack_webhook(webhook_id, "the webhook's token", None, &message)?;
+```
+
+For news from GitHub, give GitHub the webhook's address with `/github` at its end. If they come to a server of yours first, `Rest::run_github_webhook` sends them on.
+
+## Invites for certain users
+
+An invite can be for some users only. This replaces who may use it, and `Rest::add_invite_targets` adds more:
+
+```rattle
+rest.set_invite_targets("code", &[user_id])?;
+```
+
+Discord takes a while for a long list, and `Rest::invite_targets_status` says how far it is. `Rest::invite_targets` reads the list. It is empty if the invite is for everybody.
+
+## The widget for websites
+
+`Rest::update_widget_settings` lets websites show the server. Then `Rest::widget` has what they can show, and this gets a picture of it:
+
+```rattle
+std::fs::write("widget.png", rest.widget_picture(guild_id, "banner2")?.as_slice()).unwrap();
+```
+
+The style is `shield`, or `banner1` to `banner4`.
+
 ## Forums
 
 ```rattle
@@ -82,6 +111,12 @@ let made = timestamp(created_at(user.id), TimeStyle::Date);
 
 Discord adds things all the time. An enum gives `Other(number)` for a number that it doesn't know.
 
-## Endpoints without a function
+## Endpoints that Discord adds later
 
-`Rest::call` reaches any endpoint that takes JSON. [What is covered](/docs/coverage) lists the few that have no function, and why.
+All 250 endpoints of today have a function. `Rest::call` reaches a new one, if it takes and gives JSON:
+
+```rattle
+let answer = rest.call("GET", "/something/new", None)?;
+```
+
+Some endpoints need more than the bot's token. [What is covered](/docs/coverage#endpoints) lists them.

@@ -1,0 +1,91 @@
+---
+title: Games and lobbies
+description: Players and lobbies for games with Discord's Social SDK, and files for activities.
+---
+
+This is for games that use Discord's Social SDK, and for activities. Other bots don't need it.
+
+<Callout kind="warning">This was only tested with a pretend Discord. **It hasn't run in a real game yet.**</Callout>
+
+## Whose token
+
+A game's server uses the bot's token to make lobbies and to choose who is in them. What a player does needs the player's own token, through `Rest::for_user`:
+
+| With the bot's token | With `for_user` |
+|---|---|
+| `create_lobby`, `lobby`, `update_lobby`, `delete_lobby` | `join_lobby`, `leave_lobby` |
+| `add_lobby_member`, `change_lobby_members`, `remove_lobby_member` | `send_lobby_message`, `lobby_messages` |
+| `create_lobby_invite` | `link_lobby`, `create_my_lobby_invite` |
+| `set_lobby_message_moderation`, `set_direct_message_moderation` | |
+
+All of them are on [`Rest`](/reference/discord_rt/Rest).
+
+## Players without an account
+
+A player doesn't need an account at Discord. The game signs them in by an id that it chose itself, and `UserToken::for_player` makes a token for `for_user` of the answer:
+
+```rattle
+let token = rest.bot_provisional_token(&BotProvisionalToken::new("player 7"))?;
+println!("{}", rest.for_user(&UserToken::for_player(&token)).me()?.username);
+```
+
+If another service knows the player, such as Steam, use what it gave them. The kind is Discord's name for that service:
+
+```rattle
+let secret = Secret::from_env("DISCORD_CLIENT_SECRET")?;
+let ticket = Secret::from_env("TICKET")?;
+let token = rest.provisional_token(application_id, Some(&secret), "STEAM_SESSION_TICKET", &ticket)?;
+```
+
+A public client has no secret, and gives `None` there.
+
+`Rest::bot_unmerge_account` and `Rest::unmerge_account` part a player's account at Discord from the one in the game. All tokens of the player end then.
+
+## Lobbies
+
+The game's server makes one, and adds players to it:
+
+```rattle
+let answer = rest.create_lobby(&CreateLobby::new())?;
+```
+
+```rattle
+let answer = rest.add_lobby_member(lobby_id, user_id, &AddLobbyMember::new())?;
+```
+
+`Rest::change_lobby_members` adds, changes and removes up to 25 at once. With `Rest::update_lobby`, a list of members replaces those who are in the lobby.
+
+Players can also meet without the server. `Rest::join_lobby` brings a player into the lobby with a certain secret, or makes it.
+
+## Messages
+
+A player who is in the lobby can write there, if their token has the scope `sdk.social_layer`:
+
+```rattle
+fn greet(rest: &Rest, token: &UserToken, lobby_id: u64) -> Result<LobbyMessage, Error> {
+    rest.for_user(token).send_lobby_message(lobby_id, &NewMessage::text("Ready?"))
+}
+```
+
+`Rest::lobby_messages` reads the newest ones.
+
+If you check messages yourself, tell the game what you found. The names and texts are your own, up to 5 of them, and your game has to follow them:
+
+```rattle
+rest.set_lobby_message_moderation(lobby_id, message_id, &[("action", "hide"), ("reason", "spam")])?;
+```
+
+`Rest::set_direct_message_moderation` does the same for a private message between two players.
+
+## A lobby and a channel
+
+`Rest::link_lobby` links a lobby to a text channel, or to none if you set no channel. `Rest::create_lobby_invite` then makes an invite to that channel for one player. It works once, for an hour.
+
+## Activities
+
+`Rest::activity_instance` says where one of the bot's activities runs, and who is in it. This uploads a file for an activity to show or share, which Discord only keeps for a while:
+
+```rattle
+let picture = std::fs::read("score.png").unwrap();
+println!("{}", rest.upload_activity_file(application_id, "score.png", &picture)?.url);
+```

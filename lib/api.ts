@@ -80,6 +80,7 @@ const files: Record<string, string> = {
   games: "Lobbies and players",
   guilds: "Servers",
   interactions: "Interactions",
+  invites: "Invites",
   members: "Members",
   messages: "Messages",
   pages: "Long lists",

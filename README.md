@@ -21,7 +21,7 @@ pnpm check      # after a build: examples and links
 | `components/docs` | What guides can use: `Callout`, `Steps`, `Tabs`, `Chat`, `Files` |
 | `scripts` | `sync` and `check` |
 
-A new guide is a file in `content/guides` and a line in `lib/navigation.ts`.
+A new guide is a file in `content/guides` and a line in `lib/navigation.ts`. The sitemap takes it from there.
 
 ## A new version of the library
 
@@ -35,7 +35,7 @@ Serve the folder `out`. The server has to find `docs/events.html` for `/docs/eve
 
 | Variable for the build | When you need it |
 |---|---|
-| `NEXT_PUBLIC_SITE_URL` | Always, such as `https://docs.example.com`. Links to the preview picture need it |
+| `NEXT_PUBLIC_SITE_URL` | If the site isn't at `https://docs.discordrt.com`. The sitemap, `robots.txt` and the preview picture need the address |
 | `NEXT_PUBLIC_BASE_PATH` | If the site is in a subfolder, such as `/Docs` |
 
 ## Others' work

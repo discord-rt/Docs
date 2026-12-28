@@ -11441,7 +11441,8 @@
      "code": "pub fn update_application_by_id(&self, id: u64, settings: &UpdateApplication) -> Result<Application, Error>",
      "comment": "Changes the bot's own application, by its id. `update_application` needs no id.\n\n```rattle\nlet settings = UpdateApplication::new().tags(&[\"music\"]);\nlet application = rest.update_application_by_id(application_id, &settings)?;\n```",
      "source": "library/discord_rt/src/rest/applications.rt#L18",
-     "file": "applications"
+     "file": "applications",
+     "route": "PATCH /applications/{id}"
     },
     {
      "name": "upload_activity_file",
@@ -11449,7 +11450,8 @@
      "code": "pub fn upload_activity_file(\n    &self,\n    application_id: u64,\n    file_name: &str,\n    bytes: &[u8],\n) -> Result<Attachment, Error>",
      "comment": "Uploads a file for one of the bot's activities to show or share. Discord only keeps it for a while.\n\n```rattle\nlet picture = std::fs::read(\"score.png\").unwrap();\nprintln!(\"{}\", rest.upload_activity_file(application_id, \"score.png\", &picture)?.url);\n```",
      "source": "library/discord_rt/src/rest/applications.rt#L29",
-     "file": "applications"
+     "file": "applications",
+     "route": "POST /applications/{application_id}/attachment"
     },
     {
      "name": "channel",
@@ -11457,7 +11459,8 @@
      "code": "pub fn channel(&self, id: u64) -> Result<Channel, Error>",
      "comment": "One channel or thread. `Cache::channel` has most of them without a request.\n\n```rattle\nlet channel = rest.channel(channel_id)?;\n```",
      "source": "library/discord_rt/src/rest/channels.rt#L18",
-     "file": "channels"
+     "file": "channels",
+     "route": "GET /channels/{id}"
     },
     {
      "name": "create_post",
@@ -11465,7 +11468,8 @@
      "code": "pub fn create_post(&self, forum_id: u64, title: &str, message: &NewMessage, tags: &[u64]) -> Result<Channel, Error>",
      "comment": "Starts a post in a forum, with its first message. The tags are ids of the forum's own tags.\n\n```rattle\nlet post = rest.create_post(forum_id, \"It crashes\", &NewMessage::text(\"How to fix this?\"), &[])?;\n```",
      "source": "library/discord_rt/src/rest/channels.rt#L29",
-     "file": "channels"
+     "file": "channels",
+     "route": "POST /channels/{forum_id}/threads"
     },
     {
      "name": "add_group_member",
@@ -11473,7 +11477,8 @@
      "code": "pub fn add_group_member(\n    &self,\n    channel_id: u64,\n    user_id: u64,\n    token: &UserToken,\n    name: Option<&str>,\n) -> Result<(), Error>",
      "comment": "Adds a user to a group message, with the name to show them by there. The user has to have allowed the scope `gdm.join`.\nBots can't be in group messages, so the channel belongs to another user who signed in.\n\n```rattle\nfn add(rest: &Rest, owner: &UserToken, token: &UserToken, channel_id: u64, user_id: u64) -> Result<(), Error> {\n    rest.for_user(owner).add_group_member(channel_id, user_id, token, Some(\"Ann\"))\n}\n```",
      "source": "library/discord_rt/src/rest/channels.rt#L47",
-     "file": "channels"
+     "file": "channels",
+     "route": "PUT /channels/{channel_id}/recipients/{user_id}"
     },
     {
      "name": "set_commands",
@@ -11561,7 +11566,8 @@
      "code": "pub fn send_lobby_message(&self, lobby_id: u64, message: &NewMessage) -> Result<LobbyMessage, Error>",
      "comment": "Sends a message to a lobby, for a user who is in it. It needs `for_user`, and the scope `sdk.social_layer`.\n\n```rattle\nfn greet(rest: &Rest, token: &UserToken, lobby_id: u64) -> Result<LobbyMessage, Error> {\n    rest.for_user(token).send_lobby_message(lobby_id, &NewMessage::text(\"Ready?\"))\n}\n```",
      "source": "library/discord_rt/src/rest/games.rt#L18",
-     "file": "games"
+     "file": "games",
+     "route": "POST /lobbies/{lobby_id}/messages"
     },
     {
      "name": "set_lobby_message_moderation",
@@ -11569,7 +11575,8 @@
      "code": "pub fn set_lobby_message_moderation(\n    &self,\n    lobby_id: u64,\n    message_id: u64,\n    fields: &[(&str, &str)],\n) -> Result<(), Error>",
      "comment": "Tells the game what your moderation says about a message in a lobby. The names and texts are your own, and your game\nhas to follow them. Up to 5 of them.\n\n```rattle\nrest.set_lobby_message_moderation(lobby_id, message_id, &[(\"action\", \"hide\"), (\"reason\", \"spam\")])?;\n```",
      "source": "library/discord_rt/src/rest/games.rt#L31",
-     "file": "games"
+     "file": "games",
+     "route": "PUT /lobbies/{lobby_id}/messages/{message_id}/moderation-metadata"
     },
     {
      "name": "set_direct_message_moderation",
@@ -11577,7 +11584,8 @@
      "code": "pub fn set_direct_message_moderation(\n    &self,\n    user_id: u64,\n    other_id: u64,\n    message_id: u64,\n    fields: &[(&str, &str)],\n) -> Result<(), Error>",
      "comment": "The same for a private message between two players.\n\n```rattle\nrest.set_direct_message_moderation(user_id, other_id, message_id, &[(\"action\", \"hide\")])?;\n```",
      "source": "library/discord_rt/src/rest/games.rt#L46",
-     "file": "games"
+     "file": "games",
+     "route": "PUT /partner-sdk/dms/{user_id}/{other_id}/messages/{message_id}/moderation-metadata"
     },
     {
      "name": "provisional_token",
@@ -11585,7 +11593,8 @@
      "code": "pub fn provisional_token(\n    &self,\n    application_id: u64,\n    secret: Option<&Secret>,\n    kind: &str,\n    player: &Secret,\n) -> Result<ProvisionalToken, Error>",
      "comment": "Signs a player without an account at Discord in to the bot's game, with what another service gave them. The kind is\nDiscord's name for that service, such as `OIDC` or `STEAM_SESSION_TICKET`. A public client has no secret.\n\n`UserToken::for_player` makes a token for `for_user` of it. `bot_provisional_token` needs no other service.\n\n```rattle\nlet secret = Secret::from_env(\"DISCORD_CLIENT_SECRET\")?;\nlet ticket = Secret::from_env(\"TICKET\")?;\nlet token = rest.provisional_token(application_id, Some(&secret), \"STEAM_SESSION_TICKET\", &ticket)?;\n```",
      "source": "library/discord_rt/src/rest/games.rt#L67",
-     "file": "games"
+     "file": "games",
+     "route": "POST /partner-sdk/token"
     },
     {
      "name": "unmerge_account",
@@ -11593,7 +11602,8 @@
      "code": "pub fn unmerge_account(\n    &self,\n    application_id: u64,\n    secret: Option<&Secret>,\n    kind: &str,\n    player: &Secret,\n) -> Result<(), Error>",
      "comment": "Parts a player's account at Discord from the one in the game. It takes the same as `provisional_token`. All tokens of\nthe player end, and the next sign-in gets a new account.\n\n```rattle\nlet secret = Secret::from_env(\"DISCORD_CLIENT_SECRET\")?;\nlet ticket = Secret::from_env(\"TICKET\")?;\nrest.unmerge_account(application_id, Some(&secret), \"STEAM_SESSION_TICKET\", &ticket)?;\n```",
      "source": "library/discord_rt/src/rest/games.rt#L86",
-     "file": "games"
+     "file": "games",
+     "route": "POST /partner-sdk/provisional-accounts/unmerge"
     },
     {
      "name": "guild",
@@ -11601,7 +11611,8 @@
      "code": "pub fn guild(&self, id: u64) -> Result<Guild, Error>",
      "comment": "One server, with its roles and without its channels.\n\n```rattle\nlet guild = rest.guild(guild_id)?;\nprintln!(\"{}\", guild.name);\n```",
      "source": "library/discord_rt/src/rest/guilds.rt#L15",
-     "file": "guilds"
+     "file": "guilds",
+     "route": "GET /guilds/{id}"
     },
     {
      "name": "guild_channels",
@@ -11609,7 +11620,8 @@
      "code": "pub fn guild_channels(&self, guild_id: u64) -> Result<Vec<Channel>, Error>",
      "comment": "The channels of a server that the bot can see, without threads.\n\n```rattle\nfor channel in rest.guild_channels(guild_id)?.iter() {\n    println!(\"{}\", channel.mention());\n}\n```",
      "source": "library/discord_rt/src/rest/guilds.rt#L26",
-     "file": "guilds"
+     "file": "guilds",
+     "route": "GET /guilds/{guild_id}/channels"
     },
     {
      "name": "guild_roles",
@@ -11617,7 +11629,8 @@
      "code": "pub fn guild_roles(&self, guild_id: u64) -> Result<Vec<Role>, Error>",
      "comment": "All roles of a server.\n\n```rattle\nlet roles = rest.guild_roles(guild_id)?;\n```",
      "source": "library/discord_rt/src/rest/guilds.rt#L35",
-     "file": "guilds"
+     "file": "guilds",
+     "route": "GET /guilds/{guild_id}/roles"
     },
     {
      "name": "widget_picture",
@@ -11705,7 +11718,8 @@
      "code": "pub fn member(&self, guild_id: u64, user_id: u64) -> Result<Member, Error>",
      "comment": "One member of a server.\n\n```rattle\nlet member = rest.member(guild_id, user_id)?;\nprintln!(\"{} roles\", member.roles.len());\n```",
      "source": "library/discord_rt/src/rest/members.rt#L15",
-     "file": "members"
+     "file": "members",
+     "route": "GET /guilds/{guild_id}/members/{user_id}"
     },
     {
      "name": "add_role",
@@ -11713,7 +11727,8 @@
      "code": "pub fn add_role(&self, guild_id: u64, user_id: u64, role_id: u64) -> Result<(), Error>",
      "comment": "Gives a member a role. The bot's own highest role has to be above it.\n\n```rattle\nrest.because(\"Passed the quiz\").add_role(guild_id, user_id, role_id)?;\n```",
      "source": "library/discord_rt/src/rest/members.rt#L24",
-     "file": "members"
+     "file": "members",
+     "route": "PUT /guilds/{guild_id}/members/{user_id}/roles/{role_id}"
     },
     {
      "name": "remove_role",
@@ -11721,7 +11736,8 @@
      "code": "pub fn remove_role(&self, guild_id: u64, user_id: u64, role_id: u64) -> Result<(), Error>",
      "comment": "Takes a role from a member.\n\n```rattle\nrest.remove_role(guild_id, user_id, role_id)?;\n```",
      "source": "library/discord_rt/src/rest/members.rt#L33",
-     "file": "members"
+     "file": "members",
+     "route": "DELETE /guilds/{guild_id}/members/{user_id}/roles/{role_id}"
     },
     {
      "name": "kick",
@@ -11729,7 +11745,8 @@
      "code": "pub fn kick(&self, guild_id: u64, user_id: u64) -> Result<(), Error>",
      "comment": "Removes a member, who can join again.\n\n```rattle\nrest.because(\"Spam\").kick(guild_id, user_id)?;\n```",
      "source": "library/discord_rt/src/rest/members.rt#L42",
-     "file": "members"
+     "file": "members",
+     "route": "DELETE /guilds/{guild_id}/members/{user_id}"
     },
     {
      "name": "ban",
@@ -11737,7 +11754,8 @@
      "code": "pub fn ban(&self, guild_id: u64, user_id: u64, delete_seconds: u32) -> Result<(), Error>",
      "comment": "Bans a user, and deletes their messages of the last `delete_seconds`, up to a week.\n\n```rattle\n// This also deletes what they wrote in the last hour.\nrest.because(\"Spam\").ban(guild_id, user_id, 3600)?;\n```",
      "source": "library/discord_rt/src/rest/members.rt#L52",
-     "file": "members"
+     "file": "members",
+     "route": "PUT /guilds/{guild_id}/bans/{user_id}"
     },
     {
      "name": "unban",
@@ -11745,7 +11763,8 @@
      "code": "pub fn unban(&self, guild_id: u64, user_id: u64) -> Result<(), Error>",
      "comment": "Lifts a ban.\n\n```rattle\nrest.unban(guild_id, user_id)?;\n```",
      "source": "library/discord_rt/src/rest/members.rt#L62",
-     "file": "members"
+     "file": "members",
+     "route": "DELETE /guilds/{guild_id}/bans/{user_id}"
     },
     {
      "name": "send_message",
@@ -11769,7 +11788,8 @@
      "code": "pub fn message(&self, channel_id: u64, id: u64) -> Result<Message, Error>",
      "comment": "One message.\n\n```rattle\nlet message = rest.message(channel_id, message_id)?;\n```",
      "source": "library/discord_rt/src/rest/messages.rt#L37",
-     "file": "messages"
+     "file": "messages",
+     "route": "GET /channels/{channel_id}/messages/{id}"
     },
     {
      "name": "messages",
@@ -11777,7 +11797,8 @@
      "code": "pub fn messages(&self, channel_id: u64, count: u32) -> Result<Vec<Message>, Error>",
      "comment": "The newest messages, the newest first. Discord gives up to 100 at once.\n\n```rattle\nfor message in rest.messages(channel_id, 50)?.iter() {\n    println!(\"{}\", message.content);\n}\n```",
      "source": "library/discord_rt/src/rest/messages.rt#L48",
-     "file": "messages"
+     "file": "messages",
+     "route": "GET /channels/{channel_id}/messages"
     },
     {
      "name": "messages_before",
@@ -11785,7 +11806,8 @@
      "code": "pub fn messages_before(&self, channel_id: u64, id: u64, count: u32) -> Result<Vec<Message>, Error>",
      "comment": "The messages right before this one, the newest first. It may be deleted already, so any id can mark the place.\n\n```rattle\nlet mut page = rest.messages(channel_id, 100)?;\nwhile let Some(oldest) = page.last() {\n    page = rest.messages_before(channel_id, oldest.id, 100)?;\n}\n```",
      "source": "library/discord_rt/src/rest/messages.rt#L61",
-     "file": "messages"
+     "file": "messages",
+     "route": "GET /channels/{channel_id}/messages"
     },
     {
      "name": "messages_after",
@@ -11793,7 +11815,8 @@
      "code": "pub fn messages_after(&self, channel_id: u64, id: u64, count: u32) -> Result<Vec<Message>, Error>",
      "comment": "The messages right after this one, the newest first.\n\n```rattle\nlet newer = rest.messages_after(channel_id, message_id, 100)?;\n```",
      "source": "library/discord_rt/src/rest/messages.rt#L71",
-     "file": "messages"
+     "file": "messages",
+     "route": "GET /channels/{channel_id}/messages"
     },
     {
      "name": "edit_message",
@@ -11801,7 +11824,8 @@
      "code": "pub fn edit_message(&self, channel_id: u64, id: u64, message: &NewMessage) -> Result<Message, Error>",
      "comment": "Changes a message of the bot. What the new one leaves out stays as it is, but blocks replace everything.\n\n```rattle\nrest.edit_message(channel_id, message_id, &NewMessage::text(\"Done.\"))?;\n```",
      "source": "library/discord_rt/src/rest/messages.rt#L81",
-     "file": "messages"
+     "file": "messages",
+     "route": "PATCH /channels/{channel_id}/messages/{id}"
     },
     {
      "name": "delete_message",
@@ -11809,7 +11833,8 @@
      "code": "pub fn delete_message(&self, channel_id: u64, id: u64) -> Result<(), Error>",
      "comment": "Deletes one message. Those of others need the permission `MANAGE_MESSAGES`.\n\n```rattle\nrest.delete_message(message.channel_id, message.id)?;\n```",
      "source": "library/discord_rt/src/rest/messages.rt#L92",
-     "file": "messages"
+     "file": "messages",
+     "route": "DELETE /channels/{channel_id}/messages/{id}"
     },
     {
      "name": "delete_messages",
@@ -11817,7 +11842,8 @@
      "code": "pub fn delete_messages(&self, channel_id: u64, ids: &[u64]) -> Result<(), Error>",
      "comment": "Deletes 2 to 100 messages at once. None may be older than two weeks.\n\n```rattle\nlet mut ids = Vec::new();\nfor message in rest.messages(channel_id, 20)?.iter() {\n    ids.push(message.id);\n}\nrest.delete_messages(channel_id, ids.as_slice())?;\n```",
      "source": "library/discord_rt/src/rest/messages.rt#L105",
-     "file": "messages"
+     "file": "messages",
+     "route": "POST /channels/{channel_id}/messages/bulk-delete"
     },
     {
      "name": "show_typing",
@@ -11825,7 +11851,8 @@
      "code": "pub fn show_typing(&self, channel_id: u64) -> Result<(), Error>",
      "comment": "Shows that the bot is typing, for 10 seconds or until its next message.\n\n```rattle\nrest.show_typing(message.channel_id)?;\n```",
      "source": "library/discord_rt/src/rest/messages.rt#L122",
-     "file": "messages"
+     "file": "messages",
+     "route": "POST /channels/{channel_id}/typing"
     },
     {
      "name": "all_messages",
@@ -11873,7 +11900,8 @@
      "code": "pub fn all_archived_threads(&self, channel_id: u64, is_private: bool, most: usize) -> Result<Vec<Channel>, Error>",
      "comment": "The archived threads of a channel, the last archived first, up to this many. The private ones need the permission\n`MANAGE_THREADS`.\n\n```rattle\nlet is_private = false;\nfor thread in rest.all_archived_threads(channel_id, is_private, 200)?.iter() {\n    println!(\"{:?}\", thread.name);\n}\n```",
      "source": "library/discord_rt/src/rest/pages.rt#L106",
-     "file": "pages"
+     "file": "pages",
+     "route": "GET /channels/{channel_id}/threads/archived/{kind}"
     },
     {
      "name": "react",
@@ -11921,7 +11949,8 @@
      "code": "pub fn clear_reactions(&self, channel_id: u64, message_id: u64) -> Result<(), Error>",
      "comment": "Takes all reactions away.\n\n```rattle\nrest.clear_reactions(channel_id, message_id)?;\n```",
      "source": "library/discord_rt/src/rest/reactions.rt#L78",
-     "file": "reactions"
+     "file": "reactions",
+     "route": "DELETE /channels/{channel_id}/messages/{message_id}/reactions"
     },
     {
      "name": "create_sticker",
@@ -11929,7 +11958,8 @@
      "code": "pub fn create_sticker(\n    &self,\n    guild_id: u64,\n    name: &str,\n    description: &str,\n    tags: &str,\n    file_name: &str,\n    bytes: &[u8],\n) -> Result<Sticker, Error>",
      "comment": "Adds a sticker to a server, from a PNG, APNG, GIF or Lottie file of up to 512 KiB. The tags help to find it.\n\n```rattle\nlet picture = std::fs::read(\"wave.png\").unwrap();\nlet sticker = rest.create_sticker(guild_id, \"Wave\", \"A hand\", \"wave\", \"wave.png\", &picture)?;\n```",
      "source": "library/discord_rt/src/rest/stickers.rt#L15",
-     "file": "stickers"
+     "file": "stickers",
+     "route": "POST /guilds/{guild_id}/stickers"
     },
     {
      "name": "me",
@@ -11937,7 +11967,8 @@
      "code": "pub fn me(&self) -> Result<User, Error>",
      "comment": "The bot's own user.\n\n```rattle\nlet me = rest.me()?;\nprintln!(\"{}\", me.username);\n```",
      "source": "library/discord_rt/src/rest/users.rt#L15",
-     "file": "users"
+     "file": "users",
+     "route": "GET /users/@me"
     },
     {
      "name": "user",
@@ -11945,7 +11976,8 @@
      "code": "pub fn user(&self, id: u64) -> Result<User, Error>",
      "comment": "Any user on Discord.\n\n```rattle\nlet user = rest.user(user_id)?;\n```",
      "source": "library/discord_rt/src/rest/users.rt#L24",
-     "file": "users"
+     "file": "users",
+     "route": "GET /users/{id}"
     },
     {
      "name": "direct_channel",
@@ -11953,7 +11985,8 @@
      "code": "pub fn direct_channel(&self, user_id: u64) -> Result<Channel, Error>",
      "comment": "Opens the channel for direct messages with a user, or finds it.\n\n```rattle\nlet channel = rest.direct_channel(user_id)?;\nrest.send_message(channel.id, &NewMessage::text(\"Hello!\"))?;\n```",
      "source": "library/discord_rt/src/rest/users.rt#L34",
-     "file": "users"
+     "file": "users",
+     "route": "POST /users/@me/channels"
     },
     {
      "name": "run_webhook",

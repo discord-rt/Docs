@@ -86,6 +86,18 @@ function signature(lines: string[]): string {
   return code.join("\n");
 }
 
+/**
+ * The endpoint that a function of `Rest` calls, for those whose comment doesn't name it. If the code has more than one
+ * method or address, or makes the address from parts, there is none, since a wrong one would be worse.
+ */
+function endpoint(lines: string[]): string | undefined {
+  const code = lines.slice(0, lines.indexOf("    }")).join("\n");
+  const methods = new Set([...code.matchAll(/"(GET|POST|PUT|PATCH|DELETE)"/g)].map((it) => it[1]));
+  const paths = new Set([...code.matchAll(/"(\/[^"]*)"/g)].map((it) => it[1].split("?")[0]));
+  const [path] = paths;
+  return methods.size === 1 && paths.size === 1 && /^\/[a-z]/.test(path) && !path.includes("{}") ? `${[...methods][0]} ${path}` : undefined;
+}
+
 /** A type with those of its fields that a program can use. */
 function body(lines: string[], isStruct: boolean): string {
   const first = lines[0];
@@ -163,13 +175,15 @@ function read(crate: string, path: string, exported: ReturnType<typeof exportsOf
     const inner = owner && line.startsWith("    ") ? line.slice(4).match(DECLARED) : null;
     const toMember = (kind: string, name: string): Member => {
       const words = comment.join("\n");
-      const route = words.match(/^`((?:GET|POST|PUT|PATCH|DELETE) \/\S*)`$/m)?.[1];
+      const named = words.match(/^`((?:GET|POST|PUT|PATCH|DELETE) \/\S*)`$/m)?.[1];
+      const found = owner === "Rest" && kind !== "const" ? endpoint(lines.slice(at)) : undefined;
+      const route = named ?? found;
       const sets = words.match(/^Sets Discord's `(\w+)`\.\n\n```/)?.[1];
       return {
         name,
         kind: kind === "const" ? "const" : "fn",
         code: signature(lines.slice(at)),
-        comment: (route ? words.replace(`\`${route}\`\n\n`, "").replace(`\`${route}\``, "") : words).trim(),
+        comment: (named ? words.replace(`\`${named}\`\n\n`, "").replace(`\`${named}\``, "") : words).trim(),
         source,
         file,
         ...(route && { route }),

@@ -51,6 +51,7 @@ export function referenceHref(text: string): string | undefined {
 // ---- Groups of functions, for types that have very many
 
 const areas: [RegExp, string][] = [
+  [/^\/(lobbies|partner-sdk)/, "Lobbies and players"],
   [/^\/applications.*(emojis)/, "Emojis and stickers"],
   [/^\/applications.*(entitlements|skus)|^\/skus/, "Purchases"],
   [/^\/applications.*commands/, "Commands"],
@@ -76,6 +77,7 @@ const files: Record<string, string> = {
   channels: "Channels",
   commands: "Commands",
   compare: "Commands",
+  games: "Lobbies and players",
   guilds: "Servers",
   interactions: "Interactions",
   members: "Members",
@@ -89,7 +91,7 @@ const files: Record<string, string> = {
 const order = [
   "Any endpoint", "Messages", "Reactions", "Interactions", "Commands", "Channels", "Threads", "Servers", "Members",
   "Roles", "Long lists", "Users", "Webhooks", "Invites", "Emojis and stickers", "Sounds", "Planned events", "Stages",
-  "AutoMod", "Purchases", "The application", "More",
+  "AutoMod", "Purchases", "Lobbies and players", "The application", "More",
 ];
 
 export type MemberGroup = { title?: string; members: Member[] };
@@ -99,7 +101,7 @@ export function membersOf(item: Item): MemberGroup[] {
   const groups = new Map<string, Member[]>();
   for (const member of item.members) {
     const path = member.route?.split(" ")[1];
-    const title = (path ? areas.find(([it]) => it.test(path))?.[1] : files[member.file]) ?? "More";
+    const title = files[member.file] ?? (path && areas.find(([it]) => it.test(path))?.[1]) ?? "More";
     groups.set(title, [...(groups.get(title) ?? []), member]);
   }
   return [...groups]

@@ -110,6 +110,11 @@ export function membersOf(item: Item): MemberGroup[] {
     .map(([title, members]) => ({ title, members }));
 }
 
+const uses = new Map<string, number>();
+for (const { comment } of api.items.flatMap((it) => it.members)) uses.set(comment.split("\n")[0], (uses.get(comment.split("\n")[0]) ?? 0) + 1);
+/** Whether many types have a function with these same words, such as `from_json`. */
+export const isRepeated = ({ comment }: Member) => comment !== "" && uses.get(comment.split("\n")[0])! > 20;
+
 /** The first sentence of a comment, without its formatting. */
 export function firstSentence(comment: string): string {
   const paragraph = comment.split("\n\n")[0].replaceAll("\n", " ");

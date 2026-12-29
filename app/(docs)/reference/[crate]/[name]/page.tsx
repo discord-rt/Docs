@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
 import { Article } from "@/components/docs/shell";
 import { Toc } from "@/components/docs/toc";
+import { Breadcrumbs } from "@/components/structured-data";
 import type { Item, Member } from "@/lib/api-types";
-import { api, firstSentence, itemTitle, membersOf } from "@/lib/api";
+import { api, isRepeated, itemHref, itemTitle, membersOf } from "@/lib/api";
 import { highlight } from "@/lib/highlight";
 import { commentHtml } from "@/lib/mdx";
+import { itemDescription, itemSearchTitle, pageMetadata } from "@/lib/metadata";
 import { REPOSITORY, TAG } from "@/lib/site";
 
 type Props = { params: Promise<{ crate: string; name: string }> };
@@ -19,7 +21,7 @@ const find = async (params: Props["params"]): Promise<Item> => {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const item = await find(params);
-  return { title: itemTitle(item), description: firstSentence(item.comment).replaceAll("`", "") || `${item.path} in the discord.rt API reference.` };
+  return pageMetadata({ title: itemSearchTitle(item), description: itemDescription(item), path: itemHref(item) });
 }
 
 const sourceUrl = (source: string) => `${REPOSITORY}/blob/${TAG}/${source}`;
@@ -32,7 +34,8 @@ async function Function({ member, item, level: Heading }: { member: Member; item
   // The signature and the comment are one piece of HTML, so that a page with hundreds of functions stays light.
   const html = (await highlight(member.code, "rattle", { self: item.name })) + (await commentHtml(member.comment, item.name));
   return (
-    <section className="skip-offscreen border-t border-line pt-7" aria-labelledby={member.name}>
+    // Search engines would else describe a hundred pages with the same words.
+    <section data-nosnippet={isRepeated(member) || undefined} className="skip-offscreen border-t border-line pt-7" aria-labelledby={member.name}>
       <div className="flex flex-wrap items-baseline justify-between gap-x-4">
         <Heading id={member.name} className="m-0! text-[1.25rem]! font-bold!">
           <a href={`#${member.name}`} className="decoration-coral decoration-3 hover:underline!">{member.name}</a>
@@ -89,6 +92,7 @@ export default async function ItemPage({ params }: Props) {
 
   return (
     <Article aside={<Toc headings={headings} />}>
+      <Breadcrumbs steps={[{ name: "API reference", path: "/reference" }, { name: itemTitle(item), path: itemHref(item) }]} />
       <h1 className="type-heading text-[clamp(1.75rem,1.3rem+2vw,2.5rem)] [overflow-wrap:anywhere]">{itemTitle(item)}</h1>
       <p className="mb-8 mt-3 flex flex-wrap items-baseline gap-x-5 text-soft">
         <span>{kinds[item.kind]}</span>

@@ -1,11 +1,17 @@
 import type { Metadata } from "next";
 import { Article } from "@/components/docs/shell";
 import { Toc } from "@/components/docs/toc";
+import { Breadcrumbs } from "@/components/structured-data";
 import { api, firstSentence, itemHref, itemTitle } from "@/lib/api";
 import { commentHtml } from "@/lib/mdx";
+import { pageMetadata } from "@/lib/metadata";
 import { BASE_PATH, TAG } from "@/lib/site";
 
-export const metadata: Metadata = { title: "API reference", description: "Every public type and function of discord.rt." };
+export const metadata: Metadata = pageMetadata({
+  title: "API reference: Discord bots in Rattle",
+  description: "Every public type and function of discord.rt, a Discord bot library for Rattle: the client, messages, slash commands, voice and tests.",
+  path: "/reference",
+});
 
 /** Their comments only say what Discord calls them, so the names are enough. */
 const namesOnly = new Set(["models", "requests", "enums"]);
@@ -14,6 +20,7 @@ export default async function ReferencePage() {
   const about = new Map(await Promise.all(api.items.map(async (it) => [it, await commentHtml(firstSentence(it.comment), it.name)] as const)));
   return (
     <Article aside={<Toc headings={api.topics.map((it) => ({ id: it.id, text: it.title, depth: 2 }))} />}>
+      <Breadcrumbs steps={[{ name: "API reference", path: "/reference" }]} />
       <h1 className="type-wide text-[clamp(2rem,1.4rem+2.6vw,3rem)]">API reference</h1>
       <p className="mb-12 mt-4 max-w-[42rem] text-xl leading-normal text-soft">
         Every public type and function, made from the comments in the code of {TAG}. A bot finds nearly all of it directly in <code className="type-code text-[0.85em]!">discord_rt</code>.

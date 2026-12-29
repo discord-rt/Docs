@@ -6,6 +6,9 @@ export const TAG = `v${VERSION}`;
 export const REPOSITORY = "https://github.com/discord-rt/discord.rt";
 export const DOCS_TITLE = "discord.rt";
 
+/** The main site, which shows what the library is. */
+export const WEBSITE = "https://www.discordrt.com";
+
 /** Where the site is. The sitemap and the preview picture need the whole address. */
 export const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "https://docs.discordrt.com";
 

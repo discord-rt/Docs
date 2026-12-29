@@ -1,4 +1,4 @@
-import { REPOSITORY, VERSION } from "@/lib/site";
+import { REPOSITORY, VERSION, WEBSITE } from "@/lib/site";
 import { MobileMenu } from "./docs/sidebar";
 import { HoverLink } from "./hover-link";
 import { Wordmark } from "./logo";
@@ -30,6 +30,7 @@ export function SiteHeader() {
               {name}
             </HoverLink>
           ))}
+          <a href={WEBSITE} className="max-lg:hidden rounded-md px-3 py-1.5 text-soft hover:bg-panel hover:text-ink">Website</a>
         </nav>
         <Search />
         <a href={REPOSITORY} aria-label="discord.rt on GitHub" className="flex size-10 shrink-0 items-center justify-center rounded-md text-soft hover:bg-panel hover:text-ink">
